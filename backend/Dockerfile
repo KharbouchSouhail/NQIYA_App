@@ -7,7 +7,7 @@ COPY src ./src
 RUN mvn -B -q package -DskipTests
 
 # ---- run ----
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S nqiya && adduser -S nqiya -G nqiya
 WORKDIR /app
 COPY --from=build /src/target/nqiya-backend-*.jar app.jar
