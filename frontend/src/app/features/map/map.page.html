@@ -1,21 +1,26 @@
-<div class="map" #map role="application" aria-label="Map of reported spots"></div>
+<div class="map" #map role="application" [attr.aria-label]="i18n.t('map.aria')"></div>
 
 <header class="topbar">
   <app-logo [size]="34" />
-  @if (auth.me(); as me) {
-    <a routerLink="/profile" class="wallet" aria-label="Your profile">
-      <app-icon name="coins" [size]="18" />
-      <strong>{{ me.coins }}</strong>
+  <div class="actions">
+    <a routerLink="/impact" class="icon-btn impact-link" [attr.aria-label]="i18n.t('impact.title')">
+      <app-icon name="leaf" [size]="18" />
     </a>
-  } @else {
-    <a routerLink="/login" class="btn btn-dark sm login">
-      <app-icon name="login" [size]="16" />
-      Log in
-    </a>
-  }
+    @if (auth.me(); as me) {
+      <a routerLink="/profile" class="wallet" [attr.aria-label]="i18n.t('map.profileAria')">
+        <app-icon name="coins" [size]="18" />
+        <strong>{{ me.coins }}</strong>
+      </a>
+    } @else {
+      <a routerLink="/login" class="btn btn-dark sm login">
+        <app-icon name="login" [size]="16" />
+        {{ i18n.t('map.login') }}
+      </a>
+    }
+  </div>
 </header>
 
-<div class="filters" role="group" aria-label="Filter spots">
+<div class="filters" role="group" [attr.aria-label]="i18n.t('map.filter')">
   @for (s of statuses; track s) {
     <button
       type="button"
@@ -27,7 +32,7 @@
       <span class="dot" [style.background]="statusStyles[s].cssVar">
         <app-icon [name]="statusStyles[s].icon" [size]="12" [stroke]="3" />
       </span>
-      {{ statusStyles[s].label }}
+      {{ i18n.status(s) }}
     </button>
   }
   <button
@@ -35,21 +40,21 @@
     class="chip"
     [class.active]="showRadius()"
     (click)="showRadius.set(!showRadius())"
-    aria-label="Distance filter"
+    [attr.aria-label]="i18n.t('map.distance')"
   >
     <span class="dot km"><app-icon name="pin" [size]="12" [stroke]="3" /></span>
-    {{ myPosition() ? radiusKm() + ' km' : 'All' }}
+    {{ myPosition() ? radiusKm() + ' ' + i18n.t('common.km') : i18n.t('common.all') }}
   </button>
 </div>
 
 @if (showRadius()) {
   <div class="radius card pop-in">
     @if (myPosition()) {
-      <label for="radius">Within <strong>{{ radiusKm() }} km</strong> of you</label>
+      <label for="radius">{{ i18n.t('map.within', { km: radiusKm() }) }}</label>
       <input id="radius" type="range" min="1" max="10" step="1" [value]="radiusKm()" (input)="setRadius($event)" />
     } @else {
-      <p class="small muted">Turn on location to filter spots by distance (1–10 km).</p>
-      <button type="button" class="btn btn-outline sm" (click)="locate()">Use my location</button>
+      <p class="small muted">{{ i18n.t('map.locationHint') }}</p>
+      <button type="button" class="btn btn-outline sm" (click)="locate()">{{ i18n.t('map.useLocation') }}</button>
     }
   </div>
 }
@@ -63,7 +68,7 @@
   class="icon-btn locate"
   (click)="locate()"
   [disabled]="locating()"
-  aria-label="Centre on my position"
+  [attr.aria-label]="i18n.t('map.center')"
 >
   @if (locating()) {
     <span class="spinner"></span>
@@ -76,18 +81,24 @@
   <article class="preview card pop-in" (click)="open(spot)" (keydown.enter)="open(spot)" tabindex="0">
     <img [src]="spot.beforePhotoUrl" alt="" loading="lazy" />
     <div class="info">
-      <span class="pill" [class]="spot.status.toLowerCase()">{{ statusStyles[spot.status].label }}</span>
+      <span class="pills">
+        <span class="pill" [class]="spot.status.toLowerCase()">{{ i18n.status(spot.status) }}</span>
+        <span class="pill">{{ i18n.category(spot.category) }}</span>
+      </span>
       <h3>{{ spot.title }}</h3>
       <p class="small muted row-meta">
         <span><app-icon name="users" [size]="14" /> {{ spot.participantCount }}</span>
         @if (spot.meetingAt) {
-          <span><app-icon name="clock" [size]="14" /> {{ spot.meetingAt | date: 'EEE d MMM, HH:mm' }}</span>
+          <span><app-icon name="clock" [size]="14" /> {{ i18n.date(spot.meetingAt, 'short') }}</span>
         }
         @if (spot.distanceKm !== null) {
-          <span><app-icon name="pin" [size]="14" /> {{ spot.distanceKm | number: '1.1-1' }} km</span>
+          <span><app-icon name="pin" [size]="14" /> {{ i18n.number(spot.distanceKm, 1) }} {{ i18n.t('common.km') }}</span>
+        }
+        @if (spot.confirmations > 0) {
+          <span><app-icon name="check" [size]="14" /> {{ spot.confirmations }}</span>
         }
         @if (spot.visibility === 'PRIVATE') {
-          <span><app-icon name="lock" [size]="14" /> Solo</span>
+          <span><app-icon name="lock" [size]="14" /> {{ i18n.t('map.solo') }}</span>
         }
       </p>
     </div>
@@ -95,7 +106,7 @@
   </article>
 } @else if (!loading() && spots().length === 0) {
   <div class="empty-hint card pop-in">
-    <strong>No spots here yet.</strong>
-    <span class="small muted">Seen a mess? Tap <b>Report</b> and be the first.</span>
+    <strong>{{ i18n.t('map.empty') }}</strong>
+    <span class="small muted">{{ i18n.t('map.emptyHint') }}</span>
   </div>
 }

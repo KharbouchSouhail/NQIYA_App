@@ -22,16 +22,16 @@ public class StubVisionService implements AiVisionService {
     }
 
     @Override
-    public BeforeAnalysis analyzeBefore(byte[] image, String mimeType) {
-        return new BeforeAnalysis(true, "Litter spotted here",
-                "Mixed waste reported by a neighbour. Bring gloves and a few bags.",
-                "MEDIUM", "Mixed", "Stub checker: accepted without analysis.");
+    public BeforeAnalysis analyzeBefore(byte[] image, String mimeType, String language) {
+        return new BeforeAnalysis(true, "Déchets signalés ici",
+                "Déchets mélangés signalés par un voisin. Prenez des gants et quelques sacs.",
+                "MEDIUM", "Mixed", "Vérificateur stub : accepté sans analyse.", false, null, 0, 10, 25);
     }
 
     @Override
-    public AfterVerdict verifyAfter(byte[] before, String beforeMime, byte[] after, String afterMime) {
+    public AfterVerdict verifyAfter(byte[] before, String beforeMime, byte[] after, String afterMime, String language) {
         boolean identical = Arrays.equals(before, after);
-        return new AfterVerdict(true, !identical, identical ? 0.99 : 0.5,
+        return new AfterVerdict(true, !identical, identical ? 0.99 : 0.9,
                 identical ? "The AFTER photo is the same file as the BEFORE photo." : "Stub checker: accepted.");
     }
 }

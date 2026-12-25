@@ -32,7 +32,7 @@ class GroqVisionServiceTest {
     private GroqVisionService service(String... models) {
         AppProperties.Groq groq = new AppProperties.Groq("test-key", BASE, List.of(models), Duration.ofSeconds(5));
         AppProperties props = new AppProperties(null, null, null, new AppProperties.Ai("groq", groq, null),
-                null, null, List.of());
+                null, null, List.of(), null, null, null, null);
         return new GroqVisionService(props, builder.build());
     }
 

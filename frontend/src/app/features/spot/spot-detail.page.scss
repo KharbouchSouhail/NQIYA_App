@@ -162,3 +162,64 @@
     flex-direction: column;
   }
 }
+
+/* ---------------------------------------------------------------- timeline */
+
+.timeline-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.timeline {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  li {
+    display: flex;
+    gap: 10px;
+    padding: 6px 0;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--brand-200);
+    box-shadow: 0 0 0 3px var(--brand-50);
+    flex: none;
+  }
+
+  .entry {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  li.cleaned .dot,
+  li.confirmed .dot {
+    background: var(--clean);
+  }
+
+  li.anomaly_flagged .dot,
+  li.finish_rejected .dot,
+  li.review_rejected .dot {
+    background: var(--dirty);
+  }
+
+  li.cleaning_started .dot {
+    background: var(--cleaning);
+  }
+}
+

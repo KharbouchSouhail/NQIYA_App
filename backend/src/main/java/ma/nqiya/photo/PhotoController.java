@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.util.UUID;
 
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +32,8 @@ public class PhotoController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(photo.getContentType()))
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePublic().immutable())
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().filename(id + ".jpg").build().toString())
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .body(photo.getData());
     }
 }

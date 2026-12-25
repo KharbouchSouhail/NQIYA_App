@@ -1,4 +1,3 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -15,8 +14,10 @@ import * as L from 'leaflet';
 import { Subscription } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { SpotStatus, SpotSummary } from '../../core/models/models';
 import { STATUS_STYLES } from '../../core/models/ranks';
+import { CityService } from '../../core/services/api.services';
 import { AuthService } from '../../core/services/auth.service';
 import { errorMessage } from '../../core/services/error-message';
 import { GeolocationService } from '../../core/services/geolocation.service';
@@ -30,7 +31,7 @@ const ALL_STATUSES: SpotStatus[] = ['DIRTY', 'CLEANING', 'CLEAN'];
 
 @Component({
   selector: 'app-map-page',
-  imports: [IconComponent, LogoComponent, RouterLink, DatePipe, DecimalPipe],
+  imports: [IconComponent, LogoComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './map.page.html',
   styleUrl: './map.page.scss',
@@ -38,9 +39,11 @@ const ALL_STATUSES: SpotStatus[] = ['DIRTY', 'CLEANING', 'CLEAN'];
 export class MapPage {
   private readonly spotsApi = inject(SpotService);
   private readonly geo = inject(GeolocationService);
+  private readonly citiesApi = inject(CityService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  protected readonly i18n = inject(I18nService);
 
   private readonly mapEl = viewChild.required<ElementRef<HTMLDivElement>>('map');
   private map?: L.Map;
@@ -62,6 +65,18 @@ export class MapPage {
     afterNextRender(() => {
       this.initMap();
       void this.locate(false);
+    });
+
+    this.citiesApi.list().subscribe({
+      next: (cities) => {
+        const first = cities[0];
+        if (first && !this.myPosition()) {
+          this.map?.setView([first.centerLat, first.centerLng], first.zoom);
+        }
+      },
+      error: () => {
+        /* offline fallback is the environment centre */
+      },
     });
 
     // reload whenever filters or position change
@@ -117,7 +132,7 @@ export class MapPage {
         },
         error: (err) => {
           this.loading.set(false);
-          this.toast.error(errorMessage(err, 'Could not load the map'));
+          this.toast.error(errorMessage(err, this.i18n.t('map.loadFailed')));
         },
       });
   }

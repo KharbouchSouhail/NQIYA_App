@@ -1,12 +1,15 @@
 <div class="page">
   @if (auth.me(); as me) {
     <header class="page-header">
-      <h1>Profile</h1>
+      <h1>{{ i18n.t('profile.title') }}</h1>
       <span class="spacer"></span>
+      <app-language-switcher />
       @if (auth.isAdmin()) {
-        <a routerLink="/admin" class="icon-btn" aria-label="Admin panel"><app-icon name="shield" /></a>
+        <a routerLink="/admin" class="icon-btn" [attr.aria-label]="i18n.t('profile.admin')"><app-icon name="shield" /></a>
       }
-      <button type="button" class="icon-btn" (click)="auth.logout()" aria-label="Log out"><app-icon name="logout" /></button>
+      <button type="button" class="icon-btn" (click)="auth.logout()" [attr.aria-label]="i18n.t('profile.logout')">
+        <app-icon name="logout" />
+      </button>
     </header>
 
     <!-- rank card -->
@@ -18,13 +21,13 @@
         <div class="who">
           @if (editing()) {
             <form class="edit" (ngSubmit)="saveName()">
-              <input class="input" name="name" [(ngModel)]="nameDraft" maxlength="40" aria-label="Display name" />
-              <button class="icon-btn" type="submit" aria-label="Save"><app-icon name="check" /></button>
+              <input class="input" name="name" [(ngModel)]="nameDraft" maxlength="40" [attr.aria-label]="i18n.t('common.name')" />
+              <button class="icon-btn" type="submit" [attr.aria-label]="i18n.t('common.save')"><app-icon name="check" /></button>
             </form>
           } @else {
             <h2 [class.legend-name]="me.rank.current === 'DIAMOND'">
               {{ me.displayName }}
-              <button type="button" class="edit-btn" (click)="startEdit()" aria-label="Edit name">
+              <button type="button" class="edit-btn" (click)="startEdit()" [attr.aria-label]="i18n.t('profile.editName')">
                 <app-icon name="edit" [size]="16" />
               </button>
             </h2>
@@ -34,30 +37,52 @@
       </div>
 
       <div class="xp-row">
-        <strong>{{ me.xp | number }} XP</strong>
+        <strong>{{ i18n.number(me.xp) }} XP</strong>
         @if (me.rank.next; as next) {
-          <span class="small">{{ me.rank.nextMinXp! - me.xp | number }} XP to {{ rankStyles[next].label }}</span>
+          <span class="small">
+            {{ i18n.t('profile.toNext', { xp: i18n.number(me.rank.nextMinXp! - me.xp), rank: i18n.t('rank.' + next + '.label') }) }}
+          </span>
         } @else {
-          <span class="small">Legend status reached</span>
+          <span class="small">{{ i18n.t('profile.legend') }}</span>
         }
       </div>
       <div class="progress"><span [style.width.%]="me.rank.percent"></span></div>
 
       <div class="stats">
-        <div><strong>{{ me.coins | number }}</strong><span>coins</span></div>
-        <div><strong>{{ me.completedCleanups }}</strong><span>cleanups</span></div>
-        <div><strong>{{ me.createdAt | date: 'MMM y' }}</strong><span>joined</span></div>
+        <div><strong>{{ i18n.number(me.coins) }}</strong><span>{{ i18n.t('profile.coins') }}</span></div>
+        <div><strong>{{ me.completedCleanups }}</strong><span>{{ i18n.t('profile.cleanups') }}</span></div>
+        <div><strong>{{ i18n.date(me.createdAt, 'monthYear') }}</strong><span>{{ i18n.t('profile.joined') }}</span></div>
       </div>
     </section>
 
+    <div class="quick">
+      <a routerLink="/impact" class="card quick-link">
+        <app-icon name="leaf" [size]="22" />
+        <span>{{ i18n.t('profile.impact') }}</span>
+      </a>
+      <a routerLink="/orgs" class="card quick-link">
+        <app-icon name="users" [size]="22" />
+        <span>{{ i18n.t('profile.myOrgs') }}</span>
+      </a>
+    </div>
+
     <button type="button" class="btn btn-dark block lg" (click)="showTicket.set(true)">
-      <app-icon name="qr" /> My QR ticket
+      <app-icon name="qr" /> {{ i18n.t('profile.ticket') }}
     </button>
 
     <div class="segmented" role="tablist">
-      <button type="button" role="tab" [class.active]="tab() === 'history'" (click)="tab.set('history')">History</button>
-      <button type="button" role="tab" [class.active]="tab() === 'cleanups'" (click)="tab.set('cleanups')">Cleanups</button>
-      <button type="button" role="tab" [class.active]="tab() === 'ranks'" (click)="tab.set('ranks')">Ranks</button>
+      <button type="button" role="tab" [class.active]="tab() === 'history'" (click)="tab.set('history')">
+        {{ i18n.t('profile.history') }}
+      </button>
+      <button type="button" role="tab" [class.active]="tab() === 'cleanups'" (click)="tab.set('cleanups')">
+        {{ i18n.t('profile.cleanupsTab') }}
+      </button>
+      <button type="button" role="tab" [class.active]="tab() === 'ranks'" (click)="tab.set('ranks')">
+        {{ i18n.t('profile.ranks') }}
+      </button>
+      <button type="button" role="tab" [class.active]="tab() === 'badges'" (click)="tab.set('badges')">
+        {{ i18n.t('profile.badges') }}
+      </button>
     </div>
 
     @switch (tab()) {
@@ -65,7 +90,7 @@
         @if (history.isLoading()) {
           <div class="skeleton" style="height: 160px"></div>
         } @else if ((history.value() ?? []).length === 0) {
-          <div class="empty card"><div class="big">🌱</div><p>Your history starts with your first cleanup.</p></div>
+          <div class="empty card"><div class="big">🌱</div><p>{{ i18n.t('profile.emptyHistory') }}</p></div>
         } @else {
           <ul class="card feed">
             @for (h of history.value(); track h.id) {
@@ -73,7 +98,7 @@
                 <span class="ic" [class]="h.type.toLowerCase()"><app-icon [name]="historyIcons[h.type]" [size]="18" /></span>
                 <span class="grow">
                   <strong>{{ h.description }}</strong>
-                  <span class="small muted">{{ h.createdAt | date: 'd MMM y, HH:mm' }}</span>
+                  <span class="small muted">{{ i18n.date(h.createdAt, 'short') }}</span>
                 </span>
                 <span class="deltas">
                   @if (h.xpDelta) {
@@ -94,8 +119,8 @@
         } @else if ((cleanups.value() ?? []).length === 0) {
           <div class="empty card">
             <div class="big">🧹</div>
-            <p>No cleanups yet.</p>
-            <a routerLink="/map" class="btn btn-primary sm">Find one on the map</a>
+            <p>{{ i18n.t('profile.emptyCleanups') }}</p>
+            <a routerLink="/map" class="btn btn-primary sm">{{ i18n.t('profile.findCleanup') }}</a>
           </div>
         } @else {
           <div class="list">
@@ -105,13 +130,13 @@
                 <span class="grow">
                   <strong>{{ c.title }}</strong>
                   <span class="small muted">
-                    {{ c.organizer ? 'Organizer' : 'Volunteer' }}
+                    {{ i18n.t(c.organizer ? 'profile.organizer' : 'profile.volunteer') }}
                     @if (c.meetingAt) {
-                      · {{ c.meetingAt | date: 'd MMM, HH:mm' }}
+                      · {{ i18n.date(c.meetingAt, 'short') }}
                     }
                   </span>
                 </span>
-                <span class="pill" [class]="c.status.toLowerCase()">{{ c.status.toLowerCase() }}</span>
+                <span class="pill" [class]="c.status.toLowerCase()">{{ i18n.status(c.status) }}</span>
               </a>
             }
           </div>
@@ -123,24 +148,48 @@
             <li [class.current]="r.rank === me.rank.current">
               <app-rank-badge [rank]="r.rank" [size]="40" />
               <span class="grow">
-                <strong>{{ rankStyles[r.rank].label }}</strong>
-                <span class="small muted">{{ r.tagline }}</span>
+                <strong>{{ i18n.t('rank.' + r.rank + '.label') }}</strong>
+                <span class="small muted">{{ i18n.t('rank.' + r.rank + '.tagline') }}</span>
                 <span class="perks">
-                  <span class="pill">{{ r.minXp | number }} XP</span>
+                  <span class="pill">{{ i18n.number(r.minXp) }} XP</span>
                   @if (r.levelUpGift) {
-                    <span class="pill gold">+{{ r.levelUpGift }} coins gift</span>
+                    <span class="pill gold">+{{ r.levelUpGift }} {{ i18n.t('profile.coins') }}</span>
                   }
                   @if (r.xpMultiplier > 1) {
                     <span class="pill">×{{ r.xpMultiplier }} XP</span>
                   }
                   @if (r.coinMultiplier > 1) {
-                    <span class="pill">×{{ r.coinMultiplier }} coins</span>
+                    <span class="pill">×{{ r.coinMultiplier }} {{ i18n.t('profile.coins') }}</span>
                   }
                 </span>
               </span>
             </li>
           }
         </ul>
+      }
+      @case ('badges') {
+        @if (badges.isLoading()) {
+          <div class="skeleton" style="height: 160px"></div>
+        } @else if ((badges.value() ?? []).length === 0) {
+          <div class="empty card"><div class="big">🏅</div><p>{{ i18n.t('profile.noBadges') }}</p></div>
+        } @else {
+          <ul class="card badges">
+            @for (b of badges.value(); track b.code) {
+              <li [class.owned]="b.awardedAt">
+                <span class="medal"><app-icon name="gift" [size]="20" /></span>
+                <span class="grow">
+                  <strong>{{ i18n.badgeText(b.code, 'name', b.name) }}</strong>
+                  <span class="small muted">{{ i18n.badgeText(b.code, 'description', b.description) }}</span>
+                </span>
+                @if (b.awardedAt) {
+                  <span class="pill gold">{{ i18n.date(b.awardedAt, 'date') }}</span>
+                } @else {
+                  <span class="pill">🔒</span>
+                }
+              </li>
+            }
+          </ul>
+        }
       }
     }
 

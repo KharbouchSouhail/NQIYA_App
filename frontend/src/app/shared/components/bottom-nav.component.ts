@@ -1,13 +1,24 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
+import { I18nService } from '../../core/i18n/i18n.service';
 import { IconComponent, IconName } from './icon.component';
 
 interface NavItem {
   path: string;
-  label: string;
+  key: string;
   icon: IconName;
 }
+
+const LEFT: NavItem[] = [
+  { path: '/map', key: 'nav.map', icon: 'map' },
+  { path: '/leaderboard', key: 'nav.leaderboard', icon: 'trophy' },
+];
+
+const RIGHT: NavItem[] = [
+  { path: '/shop', key: 'nav.shop', icon: 'store' },
+  { path: '/profile', key: 'nav.profile', icon: 'user' },
+];
 
 /** Floating "liquid glass" navbar with the Report action in the middle. */
 @Component({
@@ -15,21 +26,21 @@ interface NavItem {
   imports: [RouterLink, RouterLinkActive, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav aria-label="Main">
+    <nav [attr.aria-label]="i18n.t('nav.map')">
       @for (item of left; track item.path) {
         <a [routerLink]="item.path" routerLinkActive="active" class="tab">
           <app-icon [name]="item.icon" [size]="24" />
-          <span>{{ item.label }}</span>
+          <span>{{ i18n.t(item.key) }}</span>
         </a>
       }
-      <a routerLink="/report" routerLinkActive="active" class="tab report" aria-label="Report a mess">
+      <a routerLink="/report" routerLinkActive="active" class="tab report" [attr.aria-label]="i18n.t('nav.report')">
         <span class="fab"><app-icon name="plus" [size]="30" [stroke]="2.8" /></span>
-        <span>Report</span>
+        <span>{{ i18n.t('nav.report') }}</span>
       </a>
       @for (item of right; track item.path) {
         <a [routerLink]="item.path" routerLinkActive="active" class="tab">
           <app-icon [name]="item.icon" [size]="24" />
-          <span>{{ item.label }}</span>
+          <span>{{ i18n.t(item.key) }}</span>
         </a>
       }
     </nav>
@@ -98,12 +109,7 @@ interface NavItem {
   `,
 })
 export class BottomNavComponent {
-  protected readonly left: NavItem[] = [
-    { path: '/map', label: 'Map', icon: 'map' },
-    { path: '/leaderboard', label: 'Leaderboard', icon: 'trophy' },
-  ];
-  protected readonly right: NavItem[] = [
-    { path: '/shop', label: 'Shop', icon: 'store' },
-    { path: '/profile', label: 'Profile', icon: 'user' },
-  ];
+  protected readonly i18n = inject(I18nService);
+  protected readonly left = LEFT;
+  protected readonly right = RIGHT;
 }

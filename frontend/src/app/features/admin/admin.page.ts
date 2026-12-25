@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 
-import { AdminSpot, AdminUser } from '../../core/models/models';
+import { AdminReview, AdminSpot, AdminUser } from '../../core/models/models';
 import { AdminService } from '../../core/services/api.services';
 import { AuthService } from '../../core/services/auth.service';
 import { errorMessage } from '../../core/services/error-message';
@@ -26,8 +26,9 @@ export class AdminPage {
   private readonly toast = inject(ToastService);
   protected readonly auth = inject(AuthService);
 
-  protected readonly tab = signal<'spots' | 'users' | 'log'>('spots');
+  protected readonly tab = signal<'spots' | 'users' | 'reviews' | 'log'>('spots');
   protected readonly spotPage = signal(0);
+  protected readonly reviewPage = signal(0);
   protected readonly logPage = signal(0);
   protected readonly userQuery = signal('');
   protected queryDraft = '';
@@ -36,6 +37,7 @@ export class AdminPage {
   protected readonly stats = rxResource({ stream: () => this.api.stats() });
   protected readonly spots = rxResource({ params: () => this.spotPage(), stream: ({ params }) => this.api.spots(params) });
   protected readonly users = rxResource({ params: () => this.userQuery(), stream: ({ params }) => this.api.users(params) });
+  protected readonly reviews = rxResource({ params: () => this.reviewPage(), stream: ({ params }) => this.api.reviews(params) });
   protected readonly log = rxResource({ params: () => this.logPage(), stream: ({ params }) => this.api.log(params) });
 
   protected search(): void {
@@ -63,12 +65,22 @@ export class AdminPage {
     void this.act(this.api.setRole(u.id, role), role === 'ADMIN' ? 'Admin granted' : 'Admin revoked');
   }
 
+  /** Human decision on a photo the AI refused. The AI verdict is re-examined, never bypassed. */
+  protected decide(r: AdminReview, approved: boolean): void {
+    const note = approved
+      ? prompt(`Approve photo from ${r.ownerName}? Optional note:`, '')
+      : prompt(`Keep the refusal for ${r.ownerName}? Optional reason:`, r.anomalyReason ?? '');
+    if (note === null) return;
+    void this.act(this.api.decideReview(r.photoId, approved, note), approved ? 'Photo approved' : 'Refusal confirmed');
+  }
+
   private async act(call: Observable<void>, success: string): Promise<void> {
     try {
       await firstValueFrom(call, { defaultValue: undefined });
       this.toast.success(success);
       this.spots.reload();
       this.users.reload();
+      this.reviews.reload();
       this.log.reload();
       this.stats.reload();
     } catch (e) {

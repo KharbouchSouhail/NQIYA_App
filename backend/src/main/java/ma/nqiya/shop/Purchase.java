@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import ma.nqiya.common.exception.ApiException;
 
 /** A voucher in a user's wallet, redeemed once at the partner's counter. */
@@ -48,6 +49,10 @@ public class Purchase {
 
     @Column(name = "used_at")
     private Instant usedAt;
+
+    /** Two simultaneous "use" gestures must not both succeed. */
+    @Version
+    private long version;
 
     protected Purchase() {
     }

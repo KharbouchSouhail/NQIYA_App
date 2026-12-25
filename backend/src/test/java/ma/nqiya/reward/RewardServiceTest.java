@@ -2,9 +2,14 @@ package ma.nqiya.reward;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+
+import ma.nqiya.config.AppProperties;
 import ma.nqiya.reward.RewardDtos.RewardSummary;
 import ma.nqiya.user.Rank;
 import ma.nqiya.user.User;
@@ -15,12 +20,25 @@ import org.springframework.test.util.ReflectionTestUtils;
 class RewardServiceTest {
 
     private RewardService service;
+    private RewardEventRepository events;
 
     @BeforeEach
     void setUp() {
-        RewardEventRepository events = mock(RewardEventRepository.class);
+        events = mock(RewardEventRepository.class);
         when(events.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        service = new RewardService(events);
+        AppProperties props = new AppProperties(null, null, null, null, null, null, List.of(), null, null, null, null);
+        service = new RewardService(events, props);
+    }
+
+    @Test
+    void cleanupsPastTheDailyCapPayNothing() {
+        when(events.countByUserIdAndTypeAndCreatedAtAfter(anyLong(), eq(RewardEvent.Type.CLEANUP), any()))
+                .thenReturn(3L);
+        User user = user(0, 0);
+        RewardSummary r = service.payCleanup(user, 1L, "Beach", true);
+        assertThat(r.xpGained()).isZero();
+        assertThat(r.coinsGained()).isZero();
+        assertThat(user.getCoins()).isZero();
     }
 
     @Test

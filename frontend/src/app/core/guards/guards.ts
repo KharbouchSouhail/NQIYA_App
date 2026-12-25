@@ -3,17 +3,18 @@ import { CanActivateFn, Router } from '@angular/router';
 
 import { AuthService } from '../services/auth.service';
 
-export const authGuard: CanActivateFn = (_route, state) => {
+/** Waits for the session to be resumed from the refresh cookie on a cold deep link. */
+export const authGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
-  return auth.isLoggedIn() ? true : inject(Router).createUrlTree(['/login'], { queryParams: { next: state.url } });
+  const router = inject(Router);
+  await auth.restore();
+  return auth.isLoggedIn() ? true : router.createUrlTree(['/login'], { queryParams: { next: state.url } });
 };
 
-/** Waits for the profile on a cold deep link, since the role lives in it. */
+/** UX only: the API checks the admin role itself on every call. */
 export const adminGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  if (auth.isLoggedIn() && !auth.me()) {
-    await auth.restore();
-  }
+  await auth.restore();
   return auth.isAdmin() ? true : router.createUrlTree(['/map']);
 };

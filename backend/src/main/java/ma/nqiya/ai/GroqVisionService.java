@@ -61,9 +61,9 @@ public class GroqVisionService implements AiVisionService {
     }
 
     @Override
-    public BeforeAnalysis analyzeBefore(byte[] image, String mimeType) {
+    public BeforeAnalysis analyzeBefore(byte[] image, String mimeType, String language) {
         JsonNode r = complete(List.of(
-                text(VisionPrompts.BEFORE + "\n" + VisionPrompts.BEFORE_JSON_SHAPE),
+                text(VisionPrompts.before(AiVisionService.languageName(language)) + "\n" + VisionPrompts.BEFORE_JSON_SHAPE),
                 image(image, mimeType)));
         return new BeforeAnalysis(
                 r.path("isMess").asBoolean(false),
@@ -71,13 +71,18 @@ public class GroqVisionService implements AiVisionService {
                 truncate(r.path("description").asString(""), 400),
                 r.path("dirtLevel").asString("MEDIUM"),
                 truncate(r.path("wasteType").asString("Mixed"), 60),
-                r.path("reason").asString(""));
+                r.path("reason").asString(""),
+                r.path("anomalySuspected").asBoolean(false),
+                r.path("anomalyReason").asString(""),
+                r.path("anomalyConfidence").asDouble(0),
+                nullableInt(r.path("kgLow")),
+                nullableInt(r.path("kgHigh")));
     }
 
     @Override
-    public AfterVerdict verifyAfter(byte[] before, String beforeMime, byte[] after, String afterMime) {
+    public AfterVerdict verifyAfter(byte[] before, String beforeMime, byte[] after, String afterMime, String language) {
         JsonNode r = complete(List.of(
-                text(VisionPrompts.AFTER + "\n" + VisionPrompts.AFTER_JSON_SHAPE),
+                text(VisionPrompts.after(AiVisionService.languageName(language)) + "\n" + VisionPrompts.AFTER_JSON_SHAPE),
                 text("BEFORE:"), image(before, beforeMime),
                 text("AFTER:"), image(after, afterMime)));
         return new AfterVerdict(
@@ -85,6 +90,10 @@ public class GroqVisionService implements AiVisionService {
                 r.path("clean").asBoolean(false),
                 r.path("confidence").asDouble(0),
                 r.path("reason").asString(""));
+    }
+
+    private static Integer nullableInt(JsonNode node) {
+        return node.isNumber() ? node.asInt() : null;
     }
 
     private JsonNode complete(List<Map<String, Object>> content) {

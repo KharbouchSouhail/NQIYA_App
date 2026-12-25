@@ -15,6 +15,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByTicketCode(String ticketCode);
 
+    boolean existsByIdAndRole(Long id, Role role);
+
     @Query("select u from User u order by u.xp desc, u.id asc")
     Page<User> findLeaderboard(Pageable pageable);
 

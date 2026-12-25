@@ -72,6 +72,17 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Arabic gets a font with real Arabic glyphs; Latin fallbacks keep numbers readable. */
+html[dir='rtl'] body {
+  font-family: 'Cairo', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Mirrored chevrons: the back arrow must point the other way in RTL. */
+html[dir='rtl'] app-icon[name='chevron-left'] svg,
+html[dir='rtl'] app-icon[name='chevron-right'] svg {
+  transform: scaleX(-1);
+}
+
 h1,
 h2,
 h3,

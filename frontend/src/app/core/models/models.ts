@@ -5,6 +5,26 @@ export type Role = 'USER' | 'ADMIN';
 export type SpotStatus = 'DIRTY' | 'CLEANING' | 'CLEAN';
 export type Visibility = 'PUBLIC' | 'PRIVATE';
 export type DirtLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type Category = 'WASTE' | 'SCHOOL' | 'ACCESSIBILITY' | 'OTHER';
+export type ReviewStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export type SpotEventType =
+  | 'CREATED'
+  | 'JOINED'
+  | 'LEFT'
+  | 'CHECKED_IN'
+  | 'CLEANING_STARTED'
+  | 'CLEANED'
+  | 'FINISH_REJECTED'
+  | 'CLOSED'
+  | 'REOPENED'
+  | 'CONFIRMED'
+  | 'EXPIRED'
+  | 'REVIEW_REQUESTED'
+  | 'REVIEW_APPROVED'
+  | 'REVIEW_REJECTED'
+  | 'ANOMALY_FLAGGED'
+  | 'SPONSORED';
 
 export interface RankProgress {
   current: Rank;
@@ -24,7 +44,17 @@ export interface Me {
   rank: RankProgress;
   ticketCode: string;
   completedCleanups: number;
+  badges: BadgeDto[];
   createdAt: string;
+}
+
+/** A badge from the catalogue, with the award date when the user owns it. */
+export interface BadgeDto {
+  code: string;
+  name: string;
+  description: string;
+  icon: string;
+  awardedAt: string | null;
 }
 
 export interface PublicUser {
@@ -58,6 +88,11 @@ export interface SpotSummary {
   dirtLevel: DirtLevel | null;
   beforePhotoUrl: string;
   distanceKm: number | null;
+  category: Category;
+  neighborhood: string | null;
+  confirmations: number;
+  kgLow: number | null;
+  kgHigh: number | null;
 }
 
 export interface ViewerState {
@@ -66,6 +101,7 @@ export interface ViewerState {
   joined: boolean;
   checkedIn: boolean;
   canJoin: boolean;
+  confirmed: boolean;
 }
 
 export interface SpotDetail {
@@ -90,6 +126,23 @@ export interface SpotDetail {
   startedAt: string | null;
   cleanedAt: string | null;
   viewer: ViewerState;
+  category: Category;
+  neighborhood: string | null;
+  city: string;
+  confirmations: number;
+  kgEstimateLow: number | null;
+  kgEstimateHigh: number | null;
+  reviewRequired: boolean;
+}
+
+/** One entry of a spot's public timeline. */
+export interface TimelineEntry {
+  id: number;
+  type: SpotEventType;
+  at: string;
+  actorLabel: string | null;
+  actorId: number | null;
+  payload: Record<string, unknown> | null;
 }
 
 export interface ReportDraft {
@@ -100,6 +153,9 @@ export interface ReportDraft {
   dirtLevel: DirtLevel | null;
   wasteType: string | null;
   reason: string;
+  anomalySuspected: boolean;
+  kgLow: number | null;
+  kgHigh: number | null;
 }
 
 export interface CreateSpotRequest {
@@ -112,6 +168,7 @@ export interface CreateSpotRequest {
   visibility: Visibility;
   anonymous: boolean;
   meetingAt: string | null;
+  category: Category;
 }
 
 export interface CheckInResult {
@@ -218,12 +275,110 @@ export interface RankInfo {
   tagline: string;
 }
 
+export interface BrandInfo {
+  name: string;
+  domain: string;
+  tagline: string;
+  contactEmail: string;
+}
+
 export interface PublicConfig {
   ranks: RankInfo[];
   rewards: { cleanupXp: number; cleanupCoins: number; organizerXp: number; organizerCoins: number };
   maxRadiusKm: number;
   maxGpsAccuracyMeters: number;
   aiProvider: string;
+  brand: BrandInfo;
+  demoMode: boolean;
+  categories: Category[];
+}
+
+/** A rejected photo the owner asks a human to look at again. */
+export interface ReviewState {
+  photoId: string;
+  status: ReviewStatus;
+  note: string | null;
+}
+
+/** Public impact numbers, computed from cleaned missions only. */
+export interface Impact {
+  city: string | null;
+  missions: number;
+  volunteerHours: number;
+  volunteers: number;
+  kgLow: number;
+  kgHigh: number;
+  neighborhoods: number;
+  estimates: boolean;
+}
+
+/** A city with its map centre, from the database. */
+export interface City {
+  slug: string;
+  name: string;
+  country: string;
+  centerLat: number;
+  centerLng: number;
+  zoom: number;
+}
+
+export interface OrgSummary {
+  id: number;
+  name: string;
+  slug: string;
+  kind: 'NGO' | 'CLUB' | 'COMPANY';
+  city: string;
+  description: string | null;
+  memberCount: number;
+  demo: boolean;
+}
+
+export interface OrgMember {
+  userId: number;
+  displayName: string;
+  email: string | null;
+  role: 'OWNER' | 'MANAGER' | 'MEMBER';
+  xp: number;
+  missions: number;
+  joinedAt: string;
+}
+
+export interface SponsoredMission {
+  id: number;
+  spotId: number | null;
+  zone: string | null;
+  title: string;
+  description: string | null;
+  rewardDescription: string | null;
+  budgetMad: number | null;
+  equipment: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  createdAt: string;
+}
+
+export interface OrgDetail {
+  organization: OrgSummary;
+  myRole: OrgMember['role'] | null;
+  members: OrgMember[];
+  missions: SponsoredMission[];
+}
+
+export interface RseReport {
+  organizationId: number;
+  organizationName: string;
+  organizationCity: string;
+  from: string;
+  to: string;
+  memberCount: number;
+  missions: number;
+  cleanups: number;
+  volunteers: number;
+  volunteerHours: number;
+  kgLow: number;
+  kgHigh: number;
+  neighborhoods: number;
+  generatedAt: string;
 }
 
 export interface Page<T> {
@@ -260,6 +415,19 @@ export interface AdminUser {
   xp: number;
   coins: number;
   createdAt: string;
+}
+
+/** A photo the AI refused and whose owner asked a human to look again. */
+export interface AdminReview {
+  photoId: string;
+  ownerId: number;
+  ownerEmail: string;
+  ownerName: string;
+  requestedAt: string;
+  anomalyReason: string | null;
+  anomalyConfidence: number | null;
+  photoUrl: string;
+  note: string | null;
 }
 
 export interface ActionLog {

@@ -1,5 +1,6 @@
 package ma.nqiya.spot;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,6 +27,23 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
     @Query("select p from Participation p where p.user.id = :userId order by p.joinedAt desc")
     List<Participation> findByUser(Long userId);
 
-    @Query("select count(p) from Participation p where p.user.id = :userId and p.checkedInAt is not null and p.spot.status = ma.nqiya.spot.SpotStatus.CLEAN")
+    @Query("""
+            select count(p) from Participation p
+            where p.user.id = :userId and p.checkedInAt is not null
+              and p.spot.status = ma.nqiya.spot.SpotStatus.CLEAN
+            """)
     long countCompletedCleanups(Long userId);
+
+    /** First on-site check-in, used to bound the volunteering time of a mission. */
+    @Query("""
+            select min(p.checkedInAt) from Participation p
+            where p.spot.id = :spotId and p.checkedInAt is not null
+            """)
+    Instant firstCheckIn(Long spotId);
+
+    @Query("""
+            select count(distinct p.user.id) from Participation p
+            where p.checkedInAt is not null and p.spot.status = ma.nqiya.spot.SpotStatus.CLEAN
+            """)
+    long countDistinctVolunteers();
 }

@@ -1,9 +1,9 @@
 <div class="page">
   <header class="page-header">
-    <h1>Spot a mess</h1>
+    <h1>{{ i18n.t('report.title') }}</h1>
   </header>
 
-  <ol class="stepper" aria-label="Progress">
+  <ol class="stepper" [attr.aria-label]="i18n.t('common.loading')">
     @for (s of steps; track s.id) {
       <li [class.done]="s.id < stepIndex()" [class.current]="s.id === stepIndex()">
         <span class="num">
@@ -13,7 +13,7 @@
             {{ s.id }}
           }
         </span>
-        <span class="lbl">{{ s.label }}</span>
+        <span class="lbl">{{ i18n.t(s.label) }}</span>
       </li>
     }
   </ol>
@@ -21,18 +21,18 @@
   <!-- Photo -->
   <section class="photo card" [class.has]="previewUrl()">
     @if (previewUrl(); as url) {
-      <img [src]="url" alt="Your photo of the mess" />
+      <img [src]="url" [alt]="i18n.t('report.photoAlt')" />
       @if (step() === 'checking') {
         <div class="scan" aria-live="polite">
           <span class="beam"></span>
-          <span class="scan-label"><app-icon name="sparkles" [size]="18" /> Gemini is looking…</span>
+          <span class="scan-label"><app-icon name="sparkles" [size]="18" /> {{ i18n.t('report.scanning') }}</span>
         </div>
       }
     } @else {
       <div class="placeholder">
         <app-icon name="camera" [size]="44" [stroke]="1.6" />
-        <p><strong>Take a live photo of the whole mess</strong></p>
-        <p class="small muted">The AI checks it's really a mess and drafts a title for you.</p>
+        <p><strong>{{ i18n.t('report.takePhoto') }}</strong></p>
+        <p class="small muted">{{ i18n.t('report.takePhotoHint') }}</p>
       </div>
     }
   </section>
@@ -40,9 +40,15 @@
   @if (rejection(); as reason) {
     <div class="reject card pop-in" role="alert">
       <app-icon name="alert" />
-      <div>
-        <strong>The AI didn't accept this photo</strong>
+      <div class="grow">
+        <strong>{{ i18n.t('report.rejected') }}</strong>
         <p class="small">{{ reason }}</p>
+        @if (draft()?.photoId) {
+          <button type="button" class="btn btn-outline sm" (click)="requestReview()" [disabled]="reviewBusy() || reviewSent()">
+            <app-icon name="shield" [size]="16" />
+            {{ reviewSent() ? i18n.t('report.reviewSent') : i18n.t('report.review') }}
+          </button>
+        }
       </div>
     </div>
   }
@@ -50,7 +56,7 @@
   @if (step() !== 'details') {
     <label class="btn btn-primary block lg camera-btn" [class.disabled]="step() === 'checking'">
       <app-icon name="camera" />
-      {{ previewUrl() ? 'Retake photo' : 'Open camera' }}
+      {{ previewUrl() ? i18n.t('report.retake') : i18n.t('report.openCamera') }}
       <input
         type="file"
         accept="image/*"
@@ -64,34 +70,54 @@
     <form class="details pop-in" [formGroup]="form" (ngSubmit)="publish()">
       @if (draft(); as d) {
         <div class="ai-tags">
-          <span class="pill"><app-icon name="sparkles" [size]="14" /> AI drafted</span>
+          <span class="pill"><app-icon name="sparkles" [size]="14" /> {{ i18n.t('report.aiDrafted') }}</span>
           @if (d.dirtLevel) {
             <span class="pill" [class.dirty]="d.dirtLevel === 'HIGH'" [class.cleaning]="d.dirtLevel === 'MEDIUM'">
-              Dirt: {{ d.dirtLevel.toLowerCase() }}
+              {{ i18n.t('report.dirt') }} {{ i18n.dirt(d.dirtLevel) }}
             </span>
           }
           @if (d.wasteType) {
             <span class="pill">{{ d.wasteType }}</span>
           }
+          @if (d.kgLow || d.kgHigh) {
+            <span class="pill">
+              {{ i18n.t('report.kgEstimate', { low: d.kgLow ?? 0, high: d.kgHigh ?? 0 }) }}
+            </span>
+          }
+          @if (d.anomalySuspected) {
+            <span class="pill cleaning"><app-icon name="alert" [size]="14" /> {{ i18n.t('report.anomalyFlag') }}</span>
+          }
         </div>
+        @if (d.anomalySuspected) {
+          <p class="anomaly small muted">{{ i18n.t('report.anomaly') }}</p>
+        }
       }
 
       <div class="field">
-        <label for="title">Title</label>
+        <label for="title">{{ i18n.t('report.titleField') }}</label>
         <input id="title" class="input" formControlName="title" maxlength="80" />
         @if (form.controls.title.touched && form.controls.title.invalid) {
-          <span class="error">A short title is required</span>
+          <span class="error">{{ i18n.t('report.titleRequired') }}</span>
         }
       </div>
 
       <div class="field">
-        <label for="desc">Description</label>
+        <label for="desc">{{ i18n.t('report.description') }}</label>
         <textarea id="desc" class="input" formControlName="description" maxlength="400" rows="3"></textarea>
-        <span class="hint">What should volunteers bring?</span>
+        <span class="hint">{{ i18n.t('report.descriptionHint') }}</span>
       </div>
 
       <div class="field">
-        <span class="label">Type of cleanup</span>
+        <label for="category">{{ i18n.t('report.category') }}</label>
+        <select id="category" class="input" formControlName="category">
+          @for (c of categories; track c) {
+            <option [value]="c">{{ i18n.category(c) }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <span class="label">{{ i18n.t('report.cleanupType') }}</span>
         <div class="segmented" role="radiogroup">
           <button
             type="button"
@@ -100,7 +126,7 @@
             [class.active]="form.value.visibility === 'PUBLIC'"
             (click)="setVisibility('PUBLIC')"
           >
-            Public cleanup
+            {{ i18n.t('report.public') }}
           </button>
           <button
             type="button"
@@ -109,23 +135,23 @@
             [class.active]="form.value.visibility === 'PRIVATE'"
             (click)="setVisibility('PRIVATE')"
           >
-            Solo cleanup
+            {{ i18n.t('report.solo') }}
           </button>
         </div>
       </div>
 
       @if (form.value.visibility === 'PUBLIC') {
         <div class="field">
-          <label for="meeting">Meeting time</label>
+          <label for="meeting">{{ i18n.t('report.meeting') }}</label>
           <input id="meeting" class="input" type="datetime-local" formControlName="meetingAt" [min]="minMeeting" />
-          <span class="hint">Others can join and you'll check them in with their QR ticket.</span>
+          <span class="hint">{{ i18n.t('report.meetingHint') }}</span>
         </div>
       } @else {
         <label class="toggle card">
           <input type="checkbox" formControlName="anonymous" />
           <span>
-            <strong>Stay anonymous</strong>
-            <span class="small muted">Private, not joinable, your name is hidden.</span>
+            <strong>{{ i18n.t('report.anonymous') }}</strong>
+            <span class="small muted">{{ i18n.t('report.anonymousHint') }}</span>
           </span>
         </label>
       }
@@ -134,16 +160,16 @@
         <app-icon name="pin" />
         <div class="grow">
           @if (locating()) {
-            <strong>Getting a fresh GPS fix…</strong>
+            <strong>{{ i18n.t('common.loading') }}</strong>
           } @else if (fix(); as f) {
-            <strong>{{ fixOk() ? 'Pinned where you stand' : 'GPS not precise enough' }}</strong>
-            <span class="small muted">± {{ f.accuracy | number: '1.0-0' }} m · needs 100 m or better</span>
+            <strong>{{ fixOk() ? i18n.t('report.gpsPrecise') : i18n.t('report.gpsNotPrecise') }}</strong>
+            <span class="small muted">{{ i18n.t('report.gpsAccuracy', { accuracy: i18n.number(f.accuracy) }) }}</span>
           } @else {
-            <strong>No location yet</strong>
+            <strong>{{ i18n.t('report.noLocation') }}</strong>
           }
         </div>
         <button type="button" class="btn btn-outline sm" (click)="pin()" [disabled]="locating()">
-          <app-icon name="refresh" [size]="16" /> Retry
+          <app-icon name="refresh" [size]="16" /> {{ i18n.t('common.retry') }}
         </button>
       </div>
 
@@ -151,7 +177,7 @@
         @if (publishing()) {
           <span class="spinner"></span>
         }
-        Publish
+        {{ i18n.t('report.publish') }}
       </button>
     </form>
   }

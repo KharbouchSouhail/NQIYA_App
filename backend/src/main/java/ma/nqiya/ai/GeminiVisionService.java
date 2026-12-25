@@ -28,16 +28,21 @@ public class GeminiVisionService implements AiVisionService {
 
     private static final Logger log = LoggerFactory.getLogger(GeminiVisionService.class);
 
-    private static final Map<String, Object> BEFORE_SCHEMA = Map.of(
-            "type", "OBJECT",
-            "properties", Map.of(
-                    "isMess", Map.of("type", "BOOLEAN"),
-                    "title", Map.of("type", "STRING"),
-                    "description", Map.of("type", "STRING"),
-                    "dirtLevel", Map.of("type", "STRING", "enum", List.of("LOW", "MEDIUM", "HIGH")),
-                    "wasteType", Map.of("type", "STRING"),
-                    "reason", Map.of("type", "STRING")),
-            "required", List.of("isMess", "title", "description", "dirtLevel", "wasteType", "reason"));
+    private static final Map<String, Object> BEFORE_SCHEMA = Map.ofEntries(
+            Map.entry("type", "OBJECT"),
+            Map.entry("properties", Map.ofEntries(
+                    Map.entry("isMess", Map.of("type", "BOOLEAN")),
+                    Map.entry("title", Map.of("type", "STRING")),
+                    Map.entry("description", Map.of("type", "STRING")),
+                    Map.entry("dirtLevel", Map.of("type", "STRING", "enum", List.of("LOW", "MEDIUM", "HIGH"))),
+                    Map.entry("wasteType", Map.of("type", "STRING")),
+                    Map.entry("reason", Map.of("type", "STRING")),
+                    Map.entry("anomalySuspected", Map.of("type", "BOOLEAN")),
+                    Map.entry("anomalyReason", Map.of("type", "STRING")),
+                    Map.entry("anomalyConfidence", Map.of("type", "NUMBER")),
+                    Map.entry("kgLow", Map.of("type", "INTEGER")),
+                    Map.entry("kgHigh", Map.of("type", "INTEGER")))),
+            Map.entry("required", List.of("isMess", "title", "description", "dirtLevel", "wasteType", "reason")));
 
     private static final Map<String, Object> AFTER_SCHEMA = Map.of(
             "type", "OBJECT",
@@ -68,20 +73,27 @@ public class GeminiVisionService implements AiVisionService {
     }
 
     @Override
-    public BeforeAnalysis analyzeBefore(byte[] image, String mimeType) {
-        JsonNode r = generate(List.of(text(VisionPrompts.BEFORE), inline(image, mimeType)), BEFORE_SCHEMA);
+    public BeforeAnalysis analyzeBefore(byte[] image, String mimeType, String language) {
+        JsonNode r = generate(List.of(text(VisionPrompts.before(AiVisionService.languageName(language))),
+                inline(image, mimeType)), BEFORE_SCHEMA);
         return new BeforeAnalysis(
                 r.path("isMess").asBoolean(false),
                 truncate(r.path("title").asString(""), 80),
                 truncate(r.path("description").asString(""), 400),
                 r.path("dirtLevel").asString("MEDIUM"),
                 truncate(r.path("wasteType").asString("Mixed"), 60),
-                r.path("reason").asString(""));
+                r.path("reason").asString(""),
+                r.path("anomalySuspected").asBoolean(false),
+                r.path("anomalyReason").asString(""),
+                r.path("anomalyConfidence").asDouble(0),
+                r.path("kgLow").isNumber() ? r.path("kgLow").asInt() : null,
+                r.path("kgHigh").isNumber() ? r.path("kgHigh").asInt() : null);
     }
 
     @Override
-    public AfterVerdict verifyAfter(byte[] before, String beforeMime, byte[] after, String afterMime) {
-        JsonNode r = generate(List.of(text(VisionPrompts.AFTER), text("BEFORE:"), inline(before, beforeMime),
+    public AfterVerdict verifyAfter(byte[] before, String beforeMime, byte[] after, String afterMime, String language) {
+        JsonNode r = generate(List.of(text(VisionPrompts.after(AiVisionService.languageName(language))),
+                text("BEFORE:"), inline(before, beforeMime),
                 text("AFTER:"), inline(after, afterMime)), AFTER_SCHEMA);
         return new AfterVerdict(
                 r.path("samePlace").asBoolean(false),

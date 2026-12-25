@@ -13,6 +13,7 @@ import ma.nqiya.spot.SpotDtos.ParticipantDto;
 import ma.nqiya.spot.SpotDtos.ReportDraft;
 import ma.nqiya.spot.SpotDtos.SpotDetail;
 import ma.nqiya.spot.SpotDtos.SpotSummary;
+import ma.nqiya.spot.SpotDtos.TimelineEntry;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -52,10 +53,21 @@ public class SpotController {
         return spotService.detail(id, currentUser.idIfPresent().orElse(null));
     }
 
+    @GetMapping("/{id}/timeline")
+    public List<TimelineEntry> timeline(@PathVariable Long id) {
+        return spotService.timeline(id, currentUser.idIfPresent().orElse(null));
+    }
+
+    @PostMapping("/{id}/confirm")
+    public SpotDetail confirm(@PathVariable Long id) {
+        return spotService.confirm(id, currentUser.id());
+    }
+
     /** Step 1 of "Spot a mess": the AI gate on the live BEFORE photo. */
     @PostMapping(path = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ReportDraft analyze(@RequestPart("photo") MultipartFile photo) {
-        return spotService.analyzeBefore(currentUser.id(), photo);
+    public ReportDraft analyze(@RequestPart("photo") MultipartFile photo,
+                               @RequestParam(defaultValue = "fr") String language) {
+        return spotService.analyzeBefore(currentUser.id(), photo, language);
     }
 
     @PostMapping
@@ -90,7 +102,8 @@ public class SpotController {
     }
 
     @PostMapping(path = "/{id}/finish", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public FinishResult finish(@PathVariable Long id, @RequestPart("photo") MultipartFile photo) {
-        return spotService.finish(id, currentUser.id(), photo);
+    public FinishResult finish(@PathVariable Long id, @RequestPart("photo") MultipartFile photo,
+                               @RequestParam(defaultValue = "fr") String language) {
+        return spotService.finish(id, currentUser.id(), photo, language);
     }
 }

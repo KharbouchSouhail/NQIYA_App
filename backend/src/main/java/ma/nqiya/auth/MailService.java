@@ -31,7 +31,12 @@ public class MailService {
         JavaMailSender sender = mailSender.getIfAvailable();
         boolean noHost = sender instanceof JavaMailSenderImpl impl && (impl.getHost() == null || impl.getHost().isBlank());
         if (sender == null || noHost) {
-            log.info("No SMTP configured - login code for {} is {}", to, code);
+            // a code in the logs is a password in the logs: only acceptable on a developer machine
+            if (props.auth().devMode()) {
+                log.info("No SMTP configured - login code for {} is {}", to, code);
+            } else {
+                log.error("No SMTP configured - a login code could not be delivered (set SMTP_HOST)");
+            }
             return false;
         }
         SimpleMailMessage message = new SimpleMailMessage();

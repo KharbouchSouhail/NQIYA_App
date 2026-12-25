@@ -13,6 +13,7 @@ import {
   SpotDetail,
   SpotStatus,
   SpotSummary,
+  TimelineEntry,
 } from '../models/models';
 
 export interface SpotQuery {
@@ -41,8 +42,17 @@ export class SpotService {
     return this.http.get<SpotDetail>(`${this.base}/${id}`);
   }
 
-  analyze(photo: Blob): Observable<ReportDraft> {
-    return this.http.post<ReportDraft>(`${this.base}/analyze`, photoForm(photo));
+  analyze(photo: Blob, language = 'fr'): Observable<ReportDraft> {
+    return this.http.post<ReportDraft>(`${this.base}/analyze`, photoForm(photo), { params: { language } });
+  }
+
+  timeline(id: number): Observable<TimelineEntry[]> {
+    return this.http.get<TimelineEntry[]>(`${this.base}/${id}/timeline`);
+  }
+
+  /** Community confirmation that a reported mess is still there. */
+  confirm(id: number): Observable<SpotDetail> {
+    return this.http.post<SpotDetail>(`${this.base}/${id}/confirm`, null);
   }
 
   create(req: CreateSpotRequest): Observable<SpotDetail> {
@@ -69,8 +79,8 @@ export class SpotService {
     return this.http.post<SpotDetail>(`${this.base}/${id}/start`, null);
   }
 
-  finish(id: number, photo: Blob): Observable<FinishResult> {
-    return this.http.post<FinishResult>(`${this.base}/${id}/finish`, photoForm(photo));
+  finish(id: number, photo: Blob, language = 'fr'): Observable<FinishResult> {
+    return this.http.post<FinishResult>(`${this.base}/${id}/finish`, photoForm(photo), { params: { language } });
   }
 
   myCleanups(): Observable<MyCleanup[]> {

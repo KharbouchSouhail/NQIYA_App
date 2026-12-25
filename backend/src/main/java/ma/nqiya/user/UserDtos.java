@@ -1,10 +1,12 @@
 package ma.nqiya.user;
 
 import java.time.Instant;
+import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import ma.nqiya.badge.BadgeService.BadgeDto;
 
 public final class UserDtos {
 
@@ -35,6 +37,7 @@ public final class UserDtos {
             RankProgress rank,
             String ticketCode,
             long completedCleanups,
+            List<BadgeDto> badges,
             Instant createdAt) {
     }
 

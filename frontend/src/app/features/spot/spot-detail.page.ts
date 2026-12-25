@@ -1,10 +1,10 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { Participant, SpotDetail } from '../../core/models/models';
+import { Participant, SpotDetail, TimelineEntry } from '../../core/models/models';
 import { STATUS_STYLES } from '../../core/models/ranks';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CelebrationService } from '../../core/services/celebration.service';
 import { errorMessage } from '../../core/services/error-message';
@@ -18,7 +18,7 @@ import { TicketSheetComponent } from './ticket-sheet.component';
 
 @Component({
   selector: 'app-spot-detail-page',
-  imports: [DatePipe, RouterLink, IconComponent, RankBadgeComponent, QrScannerComponent, TicketSheetComponent],
+  imports: [RouterLink, IconComponent, RankBadgeComponent, QrScannerComponent, TicketSheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './spot-detail.page.html',
   styleUrl: './spot-detail.page.scss',
@@ -30,12 +30,15 @@ export class SpotDetailPage {
   private readonly celebration = inject(CelebrationService);
   private readonly router = inject(Router);
   protected readonly auth = inject(AuthService);
+  protected readonly i18n = inject(I18nService);
 
   /** Route parameter `:id`. */
   readonly id = input.required<string>();
 
   protected readonly spot = signal<SpotDetail | null>(null);
   protected readonly participants = signal<Participant[]>([]);
+  protected readonly timeline = signal<TimelineEntry[]>([]);
+  protected readonly showTimeline = signal(true);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly verifying = signal(false);
@@ -61,8 +64,9 @@ export class SpotDetailPage {
       if (spot.viewer.organizer || (spot.viewer.authenticated && spot.visibility === 'PUBLIC')) {
         this.participants.set(await firstValueFrom(this.spots.participants(id)));
       }
+      this.timeline.set(await firstValueFrom(this.spots.timeline(id)));
     } catch (e) {
-      this.toast.error(errorMessage(e, 'This spot could not be loaded'));
+      this.toast.error(errorMessage(e, this.i18n.t('spot.loadFailed')));
       await this.router.navigateByUrl('/map');
     } finally {
       this.loading.set(false);
@@ -71,25 +75,37 @@ export class SpotDetailPage {
 
   protected join(): void {
     this.run(this.spots.join(this.spotId()), (s) => {
-      this.toast.success("You're in! Show your ticket on site");
+      this.toast.success(this.i18n.t('spot.joinSuccess'));
       this.spot.set(s);
       void this.reloadParticipants();
+      void this.reloadTimeline();
     });
   }
 
   protected leave(): void {
     this.run(this.spots.leave(this.spotId()), (s) => {
-      this.toast.info('You left this cleanup');
+      this.toast.info(this.i18n.t('spot.left'));
       this.spot.set(s);
       void this.reloadParticipants();
+      void this.reloadTimeline();
     });
   }
 
   protected start(): void {
     this.run(this.spots.start(this.spotId()), (s) => {
-      this.toast.success('Cleaning now! Good luck');
+      this.toast.success(this.i18n.t('spot.started'));
       this.spot.set(s);
       void this.reloadParticipants();
+      void this.reloadTimeline();
+    });
+  }
+
+  /** Community confirmation that a mess is still there. Never changes the AI verdict. */
+  protected confirm(): void {
+    this.run(this.spots.confirm(this.spotId()), (s) => {
+      this.toast.success(this.i18n.t('spot.confirmed'));
+      this.spot.set(s);
+      void this.reloadTimeline();
     });
   }
 
@@ -97,12 +113,15 @@ export class SpotDetailPage {
     try {
       const res = await firstValueFrom(this.spots.checkIn(this.spotId(), code));
       this.toast.success(
-        res.alreadyCheckedIn ? `${res.volunteer.displayName} was already checked in` : `${res.volunteer.displayName} checked in!`,
+        this.i18n.t(res.alreadyCheckedIn ? 'spot.alreadyCheckedIn' : 'spot.checkedInPerson', {
+          name: res.volunteer.displayName,
+        }),
       );
       this.spot.update((s) => (s ? { ...s, status: res.spotStatus, checkedInCount: res.checkedInCount } : s));
       await this.reloadParticipants();
+      await this.reloadTimeline();
     } catch (e) {
-      this.toast.error(errorMessage(e));
+      this.toast.error(errorMessage(e, this.i18n.t('common.error')));
     }
   }
 
@@ -116,11 +135,11 @@ export class SpotDetailPage {
     this.verifying.set(true);
     try {
       const blob = await this.images.compress(file);
-      const res = await firstValueFrom(this.spots.finish(this.spotId(), blob));
+      const res = await firstValueFrom(this.spots.finish(this.spotId(), blob, this.i18n.lang()));
       this.spot.set(res.spot);
       if (!res.passed) {
         this.finishError.set(res.reason);
-        this.toast.error('Not verified yet — see why below');
+        this.toast.error(this.i18n.t('spot.finishFailed'));
         return;
       }
       this.showScanner.set(false);
@@ -128,13 +147,19 @@ export class SpotDetailPage {
         this.celebration.celebrate(res.myReward);
         this.auth.patchMe({ xp: res.myReward.totalXp, coins: res.myReward.totalCoins });
       }
-      this.toast.success(`Saha! ${res.paidVolunteers} volunteer(s) rewarded`);
+      this.toast.success(this.i18n.t('spot.rewarded', { count: res.paidVolunteers }));
       void this.auth.refreshMe();
+      void this.reloadTimeline();
     } catch (e) {
-      this.toast.error(errorMessage(e));
+      this.toast.error(errorMessage(e, this.i18n.t('common.error')));
     } finally {
       this.verifying.set(false);
     }
+  }
+
+  /** Human label for a timeline event, with the actor name when the API provides one. */
+  protected timelineLabel(entry: TimelineEntry): string {
+    return this.i18n.t(`timeline.${entry.type}`, { name: entry.actorLabel ?? '' });
   }
 
   private spotId(): number {
@@ -144,6 +169,14 @@ export class SpotDetailPage {
   private async reloadParticipants(): Promise<void> {
     try {
       this.participants.set(await firstValueFrom(this.spots.participants(this.spotId())));
+    } catch {
+      /* non-critical */
+    }
+  }
+
+  private async reloadTimeline(): Promise<void> {
+    try {
+      this.timeline.set(await firstValueFrom(this.spots.timeline(this.spotId())));
     } catch {
       /* non-critical */
     }

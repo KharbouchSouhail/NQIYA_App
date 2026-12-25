@@ -22,6 +22,8 @@ import ma.nqiya.user.User;
 @Table(name = "spot")
 public class Spot {
 
+    public enum Category { WASTE, SCHOOL, ACCESSIBILITY, OTHER }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -45,9 +47,42 @@ public class Spot {
     @Column(nullable = false)
     private Visibility visibility;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Category category = Category.WASTE;
+
     private boolean anonymous;
 
     private boolean closed;
+
+    @Column(name = "is_demo", nullable = false)
+    private boolean demo;
+
+    @Column(nullable = false)
+    private String city = "casablanca";
+
+    private String neighborhood;
+
+    @Column(nullable = false)
+    private int confirmations;
+
+    @Column(name = "last_confirmed_at")
+    private Instant lastConfirmedAt;
+
+    @Column(name = "kg_estimate_low")
+    private Double kgEstimateLow;
+
+    @Column(name = "kg_estimate_high")
+    private Double kgEstimateHigh;
+
+    @Column(name = "review_required", nullable = false)
+    private boolean reviewRequired;
+
+    @Column(name = "review_note")
+    private String reviewNote;
+
+    @Column(name = "expired_at")
+    private Instant expiredAt;
 
     @Column(name = "meeting_at")
     private Instant meetingAt;
@@ -87,19 +122,25 @@ public class Spot {
     }
 
     public Spot(String title, String description, double latitude, double longitude, Visibility visibility,
-                boolean anonymous, Instant meetingAt, User organizer, UUID beforePhotoId,
-                String dirtLevel, String wasteType) {
+                Category category, boolean anonymous, Instant meetingAt, User organizer, UUID beforePhotoId,
+                String dirtLevel, String wasteType, String city, String neighborhood,
+                Double kgEstimateLow, Double kgEstimateHigh) {
         this.title = title;
         this.description = description;
         this.latitude = latitude;
         this.longitude = longitude;
         this.visibility = visibility;
+        this.category = category == null ? Category.WASTE : category;
         this.anonymous = anonymous;
         this.meetingAt = meetingAt;
         this.organizer = organizer;
         this.beforePhotoId = beforePhotoId;
         this.dirtLevel = dirtLevel;
         this.wasteType = wasteType;
+        this.city = city;
+        this.neighborhood = neighborhood;
+        this.kgEstimateLow = kgEstimateLow;
+        this.kgEstimateHigh = kgEstimateHigh;
     }
 
     public boolean isOrganizer(Long userId) {
@@ -148,6 +189,44 @@ public class Spot {
 
     public void setClosed(boolean closed) {
         this.closed = closed;
+        if (!closed) {
+            this.expiredAt = null;
+        }
+    }
+
+    public void markDemo() {
+        this.demo = true;
+    }
+
+    public void requireReview(String note) {
+        this.reviewRequired = true;
+        this.reviewNote = note;
+    }
+
+    public void clearReview() {
+        this.reviewRequired = false;
+        this.reviewNote = null;
+    }
+
+    /** A neighbour confirms the mess is still there. Extends the spot's life. */
+    public void confirm() {
+        this.confirmations++;
+        this.lastConfirmedAt = Instant.now();
+    }
+
+    public void expire() {
+        this.expiredAt = Instant.now();
+        this.closed = true;
+    }
+
+    public void reopen() {
+        this.closed = false;
+        this.expiredAt = null;
+    }
+
+    public void setKgEstimate(Double low, Double high) {
+        this.kgEstimateLow = low;
+        this.kgEstimateHigh = high;
     }
 
     public Long getId() {
@@ -178,12 +257,56 @@ public class Spot {
         return visibility;
     }
 
+    public Category getCategory() {
+        return category;
+    }
+
     public boolean isAnonymous() {
         return anonymous;
     }
 
     public boolean isClosed() {
         return closed;
+    }
+
+    public boolean isDemo() {
+        return demo;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public String getNeighborhood() {
+        return neighborhood;
+    }
+
+    public int getConfirmations() {
+        return confirmations;
+    }
+
+    public Instant getLastConfirmedAt() {
+        return lastConfirmedAt;
+    }
+
+    public Double getKgEstimateLow() {
+        return kgEstimateLow;
+    }
+
+    public Double getKgEstimateHigh() {
+        return kgEstimateHigh;
+    }
+
+    public boolean isReviewRequired() {
+        return reviewRequired;
+    }
+
+    public String getReviewNote() {
+        return reviewNote;
+    }
+
+    public Instant getExpiredAt() {
+        return expiredAt;
     }
 
     public Instant getMeetingAt() {

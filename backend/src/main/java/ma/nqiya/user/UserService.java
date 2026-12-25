@@ -1,8 +1,11 @@
 package ma.nqiya.user;
 
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.Optional;
 
+import ma.nqiya.badge.BadgeService;
+import ma.nqiya.badge.BadgeService.BadgeDto;
 import ma.nqiya.common.exception.ApiException;
 import ma.nqiya.spot.ParticipationRepository;
 import ma.nqiya.user.UserDtos.MeResponse;
@@ -19,15 +22,22 @@ public class UserService {
 
     private final UserRepository users;
     private final ParticipationRepository participations;
+    private final BadgeService badges;
 
-    public UserService(UserRepository users, ParticipationRepository participations) {
+    public UserService(UserRepository users, ParticipationRepository participations, BadgeService badges) {
         this.users = users;
         this.participations = participations;
+        this.badges = badges;
     }
 
     @Transactional(readOnly = true)
     public Optional<User> findByEmail(String email) {
         return users.findByEmailIgnoreCase(email);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findById(Long id) {
+        return users.findById(id);
     }
 
     @Transactional
@@ -63,7 +73,13 @@ public class UserService {
         return new MeResponse(user.getId(), user.getEmail(), user.getDisplayName(), user.getRole(),
                 user.getXp(), user.getCoins(), RankProgress.of(user.getXp()), user.getTicketCode(),
                 user.getId() == null ? 0 : participations.countCompletedCleanups(user.getId()),
+                user.getId() == null ? List.of() : badges.earned(user.getId()),
                 user.getCreatedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public List<BadgeDto> badgeCatalogue(Long userId) {
+        return badges.catalogue(userId);
     }
 
     private String newTicketCode() {

@@ -14,6 +14,8 @@ spring:
         jdbc.time_zone: UTC
   flyway:
     enabled: true
+    # Neon: set SPRING_FLYWAY_URL / _USER / _PASSWORD to the direct (non-pooled) connection.
+    # When unset, Flyway reuses the application datasource.
   servlet:
     multipart:
       max-file-size: 6MB
@@ -28,7 +30,11 @@ spring:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # nginx overwrites X-Forwarded-For with the real client address, so it can be trusted here
   forward-headers-strategy: framework
+  error:
+    include-stacktrace: never
+    include-message: never
   compression:
     enabled: true
 
@@ -52,12 +58,17 @@ springdoc:
 
 app:
   jwt:
-    # Override in every non-local environment with a random 32+ byte secret.
-    secret: ${JWT_SECRET:dev-only-secret-change-me-please-32bytes-min!}
-    ttl: 30d
+    # Required: a random 32+ byte secret (no default, so a forgotten secret stops the app instead of
+    # silently signing tokens with a public value). LocalDevApplication sets one for local runs.
+    secret: ${JWT_SECRET}
+    # Short-lived access token; the long-lived session is a revocable refresh token in an HttpOnly cookie.
+    ttl: 15m
+    refresh-ttl: 30d
     issuer: nqiya
   auth:
-    dev-mode: ${AUTH_DEV_MODE:true}
+    # Never true in production: the login code would be returned by the API.
+    dev-mode: ${AUTH_DEV_MODE:false}
+    secure-cookie: ${AUTH_COOKIE_SECURE:true}
     code-ttl: 10m
     max-attempts: 5
     max-codes-per-window: 5
@@ -83,3 +94,22 @@ app:
   uploads:
     max-bytes: 6291456
   admin-emails: ${ADMIN_EMAILS:}
+  # Product identity. The domain is configuration: never hard-code it in the UI.
+  brand:
+    name: ${BRAND_NAME:NQIYA}
+    domain: ${BRAND_DOMAIN:nqiya.ma}
+    tagline: ${BRAND_TAGLINE:Spot a mess. Clean it together. Level up.}
+    contact-email: ${BRAND_CONTACT_EMAIL:contact@nqiya.ma}
+  # Jury demo mode: seeds is_demo data and unlocks the demo login. FORBIDDEN with the prod profile.
+  demo:
+    enabled: ${DEMO_MODE:false}
+    seed-and-exit: ${DEMO_SEED_AND_EXIT:false}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+  abuse:
+    max-reports-per-day: 5
+    max-ai-checks-per-day: 30
+    max-paid-cleanups-per-day: 3
+    min-cleanup-duration: 10m
+    duplicate-spot-radius-meters: 25
+    duplicate-photo-max-distance: 4

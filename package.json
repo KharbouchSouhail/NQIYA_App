@@ -1,0 +1,12 @@
+{
+  "name": "nqiya",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NQIYA — monorepo helpers (Angular frontend + Spring Boot backend)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "seed:demo": "node tools/seed-demo.mjs"
+  }
+}

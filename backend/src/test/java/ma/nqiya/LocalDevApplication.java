@@ -35,6 +35,16 @@ public final class LocalDevApplication {
         System.setProperty("spring.datasource.url", pg.getJdbcUrl("postgres", "postgres"));
         System.setProperty("spring.datasource.username", "postgres");
         System.setProperty("spring.datasource.password", "postgres");
+        // local-only conveniences; the real values come from the environment everywhere else
+        setIfAbsent("app.jwt.secret", "JWT_SECRET", "local-dev-secret-not-for-production-use-0123456789");
+        setIfAbsent("app.auth.dev-mode", "AUTH_DEV_MODE", "true");
+        setIfAbsent("app.abuse.min-cleanup-duration", null, "0s");
         SpringApplication.run(NqiyaApplication.class, args);
+    }
+
+    private static void setIfAbsent(String property, String envVar, String value) {
+        if (System.getProperty(property) == null && (envVar == null || System.getenv(envVar) == null)) {
+            System.setProperty(property, value);
+        }
     }
 }

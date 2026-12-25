@@ -1,6 +1,7 @@
 package ma.nqiya.spot;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 import jakarta.validation.constraints.DecimalMax;
@@ -25,23 +26,27 @@ public final class SpotDtos {
     /** Lightweight marker data for the map. */
     public record SpotSummary(Long id, String title, SpotStatus status, Visibility visibility, double latitude,
                               double longitude, int participantCount, Instant meetingAt, String dirtLevel,
-                              String beforePhotoUrl, Double distanceKm) {
+                              String beforePhotoUrl, Double distanceKm, String category, String neighborhood,
+                              int confirmations, Double kgLow, Double kgHigh) {
     }
 
     public record ViewerState(boolean authenticated, boolean organizer, boolean joined, boolean checkedIn,
-                              boolean canJoin) {
+                              boolean canJoin, boolean confirmed) {
     }
 
     public record SpotDetail(Long id, String title, String description, SpotStatus status, Visibility visibility,
                              boolean anonymous, boolean closed, double latitude, double longitude,
                              Instant meetingAt, PublicUser organizer, String beforePhotoUrl, String afterPhotoUrl,
                              String dirtLevel, String wasteType, int participantCount, long checkedInCount,
-                             Instant createdAt, Instant startedAt, Instant cleanedAt, ViewerState viewer) {
+                             Instant createdAt, Instant startedAt, Instant cleanedAt, ViewerState viewer,
+                             String category, String neighborhood, String city, int confirmations,
+                             Double kgEstimateLow, Double kgEstimateHigh, boolean reviewRequired) {
     }
 
     /** Result of the AI photo gate on a BEFORE photo; the client then publishes with {@code photoId}. */
     public record ReportDraft(UUID photoId, boolean accepted, String title, String description, String dirtLevel,
-                              String wasteType, String reason) {
+                              String wasteType, String reason, boolean anomalySuspected, Integer kgLow,
+                              Integer kgHigh) {
     }
 
     public record CreateSpotRequest(
@@ -54,7 +59,8 @@ public final class SpotDtos {
             Double accuracyMeters,
             @NotNull Visibility visibility,
             boolean anonymous,
-            Instant meetingAt) {
+            Instant meetingAt,
+            Spot.Category category) {
     }
 
     public record CheckInRequest(@NotBlank @Size(max = 12) String ticketCode) {
@@ -73,5 +79,22 @@ public final class SpotDtos {
 
     public record MyCleanup(Long spotId, String title, SpotStatus status, boolean organizer, boolean checkedIn,
                             Instant joinedAt, Instant meetingAt, String beforePhotoUrl) {
+    }
+
+    /** One entry of the public spot timeline. */
+    public record TimelineEntry(Long id, SpotEvent.Type type, Instant at, String actorLabel, Long actorId,
+                                Map<String, Object> payload) {
+
+        public static TimelineEntry of(SpotEvent event) {
+            return new TimelineEntry(event.getId(), event.getType(), event.getCreatedAt(), event.getActorLabel(),
+                    event.getActorId(), event.getPayload());
+        }
+    }
+
+    /** A rejected photo the owner asks a human to look at again. */
+    public record ReviewRequest(@NotNull UUID photoId, @Size(max = 300) String note) {
+    }
+
+    public record ReviewState(UUID photoId, String status, String note) {
     }
 }

@@ -16,6 +16,7 @@
   <div class="segmented" role="tablist">
     <button type="button" role="tab" [class.active]="tab() === 'spots'" (click)="tab.set('spots')">Spots</button>
     <button type="button" role="tab" [class.active]="tab() === 'users'" (click)="tab.set('users')">Users</button>
+    <button type="button" role="tab" [class.active]="tab() === 'reviews'" (click)="tab.set('reviews')">Reviews</button>
     <button type="button" role="tab" [class.active]="tab() === 'log'" (click)="tab.set('log')">Action log</button>
   </div>
 
@@ -87,6 +88,46 @@
             <div class="empty card">No users found.</div>
           }
         </div>
+      }
+    }
+    @case ('reviews') {
+      @if (reviews.value(); as page) {
+        <p class="small muted">Photos the AI refused and whose owner asked a human to look again.</p>
+        <div class="list">
+          @for (r of page.items; track r.photoId) {
+            <article class="card item">
+              <img class="thumb" [src]="r.photoUrl" alt="" loading="lazy" />
+              <div class="grow">
+                <strong>{{ r.ownerName }}</strong>
+                <span class="small muted">{{ r.ownerEmail }} · {{ r.requestedAt | date: 'd MMM y, HH:mm' }}</span>
+                @if (r.anomalyReason) {
+                  <span class="tags">
+                    <span class="pill dirty">{{ r.anomalyReason }}</span>
+                    @if (r.anomalyConfidence !== null) {
+                      <span class="pill">{{ Math.round(r.anomalyConfidence * 100) }}%</span>
+                    }
+                  </span>
+                }
+                @if (r.note) {
+                  <span class="small">“{{ r.note }}”</span>
+                }
+              </div>
+              <div class="actions">
+                <button type="button" class="btn btn-dark sm" (click)="decide(r, true)">Approve</button>
+                <button type="button" class="btn btn-danger sm" (click)="decide(r, false)">Keep refusal</button>
+              </div>
+            </article>
+          } @empty {
+            <div class="empty card">No photo waiting for review.</div>
+          }
+        </div>
+        <nav class="pager">
+          <button class="btn btn-outline sm" [disabled]="reviewPage() === 0" (click)="reviewPage.set(reviewPage() - 1)">Previous</button>
+          <span class="small muted">Page {{ page.page + 1 }} / {{ Math.max(1, Math.ceil(page.total / page.size)) }}</span>
+          <button class="btn btn-outline sm" [disabled]="(page.page + 1) * page.size >= page.total" (click)="reviewPage.set(reviewPage() + 1)">Next</button>
+        </nav>
+      } @else {
+        <div class="skeleton" style="height: 160px"></div>
       }
     }
     @case ('log') {

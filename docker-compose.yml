@@ -4,13 +4,16 @@ services:
     environment:
       POSTGRES_DB: nqiya
       POSTGRES_USER: nqiya
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-nqiya}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env (a long random password)}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nqiya -d nqiya"]
       interval: 5s
       retries: 10
+    security_opt:
+      - no-new-privileges:true
+    # no published port: the database is only reachable from the backend
 
   backend:
     build: ./backend
@@ -21,7 +24,7 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       DB_URL: jdbc:postgresql://db:5432/nqiya
       DB_USERNAME: nqiya
-      DB_PASSWORD: ${DB_PASSWORD:-nqiya}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (32+ random characters)}
       AI_PROVIDER: ${AI_PROVIDER:-stub}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
@@ -34,14 +37,22 @@ services:
       MAIL_FROM: ${MAIL_FROM:-NQIYA <no-reply@nqiya.ma>}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       AUTH_DEV_MODE: ${AUTH_DEV_MODE:-false}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
     # private: only reachable through the frontend's /api proxy
 
   frontend:
     build: ./frontend
     depends_on:
       - backend
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "8081:80"
+      - "8081:8080"
 
 volumes:
   pgdata:

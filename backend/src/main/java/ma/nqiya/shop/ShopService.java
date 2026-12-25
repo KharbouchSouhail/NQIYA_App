@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ShopService {
 
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    /** 32^8 ≈ 10^12 possible codes: not guessable at a partner's counter. */
+    private static final int CODE_LENGTH = 8;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final VoucherRepository vouchers;
@@ -89,7 +91,7 @@ public class ShopService {
         String code;
         do {
             StringBuilder sb = new StringBuilder("NQ-");
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < CODE_LENGTH; i++) {
                 sb.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
             }
             code = sb.toString();

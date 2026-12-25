@@ -1,4 +1,7 @@
 .env
+.env.local
+.env.*.local
+.vercel
 *.log
 
 # backend
@@ -8,3 +11,6 @@ backend/target/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+
+# local tools (pgweb binary)
+tools/

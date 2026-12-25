@@ -1,9 +1,9 @@
 <div class="page">
   <header class="page-header">
-    <a routerLink="/map" class="icon-btn" aria-label="Back to the map"><app-icon name="chevron-left" /></a>
+    <a routerLink="/map" class="icon-btn" [attr.aria-label]="i18n.t('common.back')"><app-icon name="chevron-left" /></a>
     <span class="spacer"></span>
     @if (spot(); as s) {
-      <a class="icon-btn" [href]="directionsUrl()" target="_blank" rel="noopener" aria-label="Directions">
+      <a class="icon-btn" [href]="directionsUrl()" target="_blank" rel="noopener" [attr.aria-label]="i18n.t('report.gps')">
         <app-icon name="pin" />
       </a>
     }
@@ -16,13 +16,13 @@
     <!-- photos -->
     <section class="photos" [class.pair]="s.afterPhotoUrl">
       <figure>
-        <img [src]="s.beforePhotoUrl" alt="Before" />
-        <figcaption>Before</figcaption>
+        <img [src]="s.beforePhotoUrl" [alt]="i18n.t('spot.before')" />
+        <figcaption>{{ i18n.t('spot.before') }}</figcaption>
       </figure>
       @if (s.afterPhotoUrl) {
         <figure>
-          <img [src]="s.afterPhotoUrl" alt="After" />
-          <figcaption class="after">After</figcaption>
+          <img [src]="s.afterPhotoUrl" [alt]="i18n.t('spot.after')" />
+          <figcaption class="after">{{ i18n.t('spot.after') }}</figcaption>
         </figure>
       }
     </section>
@@ -32,33 +32,46 @@
       <div class="tags">
         <span class="pill" [class]="s.status.toLowerCase()">
           <app-icon [name]="statusStyles[s.status].icon" [size]="14" [stroke]="2.6" />
-          {{ s.status === 'DIRTY' ? 'Not cleaned yet' : s.status === 'CLEANING' ? 'Cleaning now' : 'Cleaned' }}
+          {{ i18n.status(s.status) }}
         </span>
+        <span class="pill">{{ i18n.category(s.category) }}</span>
         @if (s.visibility === 'PRIVATE') {
-          <span class="pill"><app-icon name="lock" [size]="14" /> Solo</span>
+          <span class="pill"><app-icon name="lock" [size]="14" /> {{ i18n.t('spot.solo') }}</span>
         }
         @if (s.dirtLevel) {
-          <span class="pill">Dirt: {{ s.dirtLevel.toLowerCase() }}</span>
+          <span class="pill">{{ i18n.t('spot.dirt') }} {{ i18n.dirt(s.dirtLevel) }}</span>
         }
         @if (s.wasteType) {
           <span class="pill">{{ s.wasteType }}</span>
+        }
+        @if (s.neighborhood) {
+          <span class="pill"><app-icon name="pin" [size]="14" /> {{ s.neighborhood }}</span>
+        }
+        @if (s.confirmations > 0) {
+          <span class="pill clean">
+            <app-icon name="check" [size]="14" [stroke]="3" />
+            {{ i18n.t('spot.confirmations', { count: s.confirmations }) }}
+          </span>
         }
       </div>
       <h1>{{ s.title }}</h1>
       @if (s.description) {
         <p class="muted">{{ s.description }}</p>
       }
+      @if (s.reviewRequired) {
+        <p class="pill cleaning"><app-icon name="shield" [size]="14" /> {{ i18n.t('spot.reviewRequired') }}</p>
+      }
 
       <dl class="facts">
         @if (s.meetingAt) {
           <div>
             <dt><app-icon name="clock" [size]="18" /></dt>
-            <dd>{{ s.meetingAt | date: 'EEEE d MMMM · HH:mm' }}</dd>
+            <dd>{{ i18n.date(s.meetingAt, 'long') }}</dd>
           </div>
         }
         <div>
           <dt><app-icon name="users" [size]="18" /></dt>
-          <dd>{{ s.participantCount }} joined · {{ s.checkedInCount }} checked in</dd>
+          <dd>{{ s.participantCount }} {{ i18n.t('spot.joined') }} · {{ s.checkedInCount }} {{ i18n.t('spot.checkedIn') }}</dd>
         </div>
         <div>
           <dt><app-icon name="user" [size]="18" /></dt>
@@ -66,14 +79,22 @@
             @if (s.organizer; as o) {
               <span class="org"><app-rank-badge [rank]="o.rank" [size]="22" /> {{ o.displayName }}</span>
             } @else {
-              Anonymous cleaner
+              {{ i18n.t('spot.anonymous') }}
             }
           </dd>
         </div>
         @if (s.cleanedAt) {
           <div>
             <dt><app-icon name="leaf" [size]="18" /></dt>
-            <dd>Cleaned {{ s.cleanedAt | date: 'd MMM y, HH:mm' }} · proven by the AI photo gate</dd>
+            <dd>{{ i18n.t('spot.cleanedOn', { date: i18n.date(s.cleanedAt, 'short') }) }}</dd>
+          </div>
+        }
+        @if (s.kgEstimateLow || s.kgEstimateHigh) {
+          <div>
+            <dt><app-icon name="leaf" [size]="18" /></dt>
+            <dd>
+              {{ i18n.t('spot.kgEstimate', { low: i18n.number(s.kgEstimateLow ?? 0), high: i18n.number(s.kgEstimateHigh ?? 0) }) }}
+            </dd>
           </div>
         }
       </dl>
@@ -84,14 +105,14 @@
       <section class="actions">
         @if (!s.viewer.authenticated) {
           <a class="btn btn-primary block lg" routerLink="/login" [queryParams]="{ next: '/spots/' + s.id }">
-            <app-icon name="login" /> Log in to join
+            <app-icon name="login" /> {{ i18n.t('spot.loginToJoin') }}
           </a>
         } @else if (s.viewer.organizer) {
           <div class="card organizer">
-            <div class="eyebrow">You organize this cleanup</div>
+            <div class="eyebrow">{{ i18n.t('spot.youOrganize') }}</div>
             @if (s.visibility === 'PUBLIC') {
               <button type="button" class="btn btn-dark block lg" (click)="showScanner.set(!showScanner())">
-                <app-icon name="scan" /> {{ showScanner() ? 'Close scanner' : 'Scan tickets' }}
+                <app-icon name="scan" /> {{ i18n.t(showScanner() ? 'spot.closeScanner' : 'spot.scanTickets') }}
               </button>
               @if (showScanner()) {
                 <app-qr-scanner (scanned)="onScan($event)" />
@@ -99,15 +120,15 @@
             }
             @if (s.status === 'DIRTY') {
               <button type="button" class="btn btn-outline block" (click)="start()" [disabled]="busy()">
-                <app-icon name="play" [size]="18" /> I'm on site, start cleaning
+                <app-icon name="play" [size]="18" /> {{ i18n.t('spot.start') }}
               </button>
             }
             @if (s.status === 'CLEANING') {
               <label class="btn btn-primary block lg finish" [class.disabled]="verifying()">
                 @if (verifying()) {
-                  <span class="spinner"></span> Comparing before / after…
+                  <span class="spinner"></span> {{ i18n.t('spot.comparing') }}
                 } @else {
-                  <app-icon name="camera" /> Finish: take the AFTER photo
+                  <app-icon name="camera" /> {{ i18n.t('spot.finish') }}
                 }
                 <input
                   type="file"
@@ -118,7 +139,7 @@
                   (change)="onAfterPhoto($event)"
                 />
               </label>
-              <p class="small muted">Same place, now clean? Every checked-in volunteer gets XP and coins.</p>
+              <p class="small muted">{{ i18n.t('spot.finishHint') }}</p>
             }
             @if (finishError(); as err) {
               <div class="reject" role="alert">
@@ -132,41 +153,73 @@
             <div class="card checked">
               <app-icon name="check" [size]="26" [stroke]="3" />
               <div>
-                <strong>You're checked in</strong>
-                <p class="small muted">Rewards land as soon as the organizer finishes.</p>
+                <strong>{{ i18n.t('spot.checkedInTitle') }}</strong>
+                <p class="small muted">{{ i18n.t('spot.checkedInHint') }}</p>
               </div>
             </div>
           } @else {
             <button type="button" class="btn btn-dark block lg" (click)="showTicket.set(true)">
-              <app-icon name="qr" /> Show my ticket
+              <app-icon name="qr" /> {{ i18n.t('spot.showTicket') }}
             </button>
-            <button type="button" class="btn btn-ghost block" (click)="leave()" [disabled]="busy()">Leave this cleanup</button>
+            <button type="button" class="btn btn-ghost block" (click)="leave()" [disabled]="busy()">
+              {{ i18n.t('spot.leave') }}
+            </button>
           }
         } @else if (s.viewer.canJoin) {
           <button type="button" class="btn btn-primary block lg" (click)="join()" [disabled]="busy()">
             @if (busy()) {
               <span class="spinner"></span>
             }
-            Join cleanup
+            {{ i18n.t('spot.join') }}
           </button>
         } @else {
-          <p class="muted small center">This is a solo cleanup — it can't be joined.</p>
+          <p class="muted small center">{{ i18n.t('spot.cantJoin') }}</p>
+        }
+
+        @if (s.viewer.authenticated && !s.viewer.confirmed && !s.viewer.organizer) {
+          <button type="button" class="btn btn-outline block" (click)="confirm()" [disabled]="busy()">
+            <app-icon name="check" [size]="18" /> {{ i18n.t('spot.confirm') }}
+          </button>
+          <p class="small muted center">{{ i18n.t('spot.confirmHint') }}</p>
         }
       </section>
     } @else {
       <section class="card cleaned">
         <app-icon name="leaf" [size]="28" />
         <div>
-          <strong>Saha! This spot is clean.</strong>
-          <p class="small muted">Thanks to {{ s.checkedInCount }} cleaner(s).</p>
+          <strong>{{ i18n.t('spot.cleanTitle') }}</strong>
+          <p class="small muted">{{ i18n.t('spot.cleanThanks', { count: s.checkedInCount }) }}</p>
         </div>
+      </section>
+    }
+
+    <!-- timeline -->
+    @if (timeline().length > 0) {
+      <section class="card">
+        <button type="button" class="timeline-head" (click)="showTimeline.set(!showTimeline())">
+          <h2 class="card-title">{{ i18n.t('spot.timeline') }}</h2>
+          <app-icon [name]="showTimeline() ? 'chevron-left' : 'chevron-right'" [size]="18" />
+        </button>
+        @if (showTimeline()) {
+          <ol class="timeline">
+            @for (e of timeline(); track e.id) {
+              <li [class]="e.type.toLowerCase()">
+                <span class="dot"></span>
+                <span class="entry">
+                  <strong>{{ timelineLabel(e) }}</strong>
+                  <span class="small muted">{{ i18n.date(e.at, 'short') }}</span>
+                </span>
+              </li>
+            }
+          </ol>
+        }
       </section>
     }
 
     <!-- participants -->
     @if (participants().length > 0) {
       <section class="card">
-        <h2 class="card-title">Volunteers</h2>
+        <h2 class="card-title">{{ i18n.t('spot.volunteers') }}</h2>
         <ul class="people">
           @for (p of participants(); track p.user.id) {
             <li>
@@ -174,13 +227,13 @@
               <span class="who">
                 <strong>{{ p.user.displayName }}</strong>
                 @if (p.organizer) {
-                  <span class="small muted">Organizer</span>
+                  <span class="small muted">{{ i18n.t('spot.organizer') }}</span>
                 }
               </span>
               @if (p.checkedInAt) {
-                <span class="pill clean"><app-icon name="check" [size]="12" [stroke]="3" /> On site</span>
+                <span class="pill clean"><app-icon name="check" [size]="12" [stroke]="3" /> {{ i18n.t('spot.onSite') }}</span>
               } @else {
-                <span class="pill">Joined</span>
+                <span class="pill">{{ i18n.t('spot.joined') }}</span>
               }
             </li>
           }

@@ -43,6 +43,22 @@ export const routes: Routes = [
     loadComponent: () => import('./features/profile/profile.page').then((m) => m.ProfilePage),
   },
   {
+    path: 'impact',
+    title: 'NQIYA · Impact',
+    loadComponent: () => import('./features/impact/impact.page').then((m) => m.ImpactPage),
+  },
+  {
+    path: 'orgs',
+    title: 'NQIYA · Organisations',
+    loadComponent: () => import('./features/orgs/orgs.page').then((m) => m.OrgsPage),
+  },
+  {
+    path: 'orgs/:id',
+    title: 'NQIYA · Organisation',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/orgs/orgs.page').then((m) => m.OrgsPage),
+  },
+  {
     path: 'admin',
     title: 'NQIYA · Admin',
     canActivate: [authGuard, adminGuard],

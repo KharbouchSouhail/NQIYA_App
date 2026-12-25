@@ -2,9 +2,11 @@ package ma.nqiya.admin;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.UUID;
 import ma.nqiya.admin.AdminService.ActionLog;
 import ma.nqiya.admin.AdminService.AdminSpot;
 import ma.nqiya.admin.AdminService.AdminUser;
+import ma.nqiya.admin.AdminService.ReviewItem;
 import ma.nqiya.admin.AdminService.Stats;
 import ma.nqiya.common.web.PageResponse;
 import ma.nqiya.security.CurrentUser;
@@ -37,6 +39,9 @@ public class AdminController {
     }
 
     public record RoleRequest(@NotNull Role role) {
+    }
+
+    public record ReviewDecision(@NotNull Boolean approved, @Size(max = 300) String note) {
     }
 
     @GetMapping("/stats")
@@ -82,5 +87,18 @@ public class AdminController {
     @GetMapping("/log")
     public PageResponse<ActionLog> log(@RequestParam(defaultValue = "0") int page) {
         return adminService.log(page);
+    }
+
+    /** Photos the AI refused and whose owner asked for a human decision. */
+    @GetMapping("/reviews")
+    public PageResponse<ReviewItem> reviews(@RequestParam(defaultValue = "0") int page) {
+        return adminService.reviews(page);
+    }
+
+    @PostMapping("/reviews/{photoId}")
+    public ResponseEntity<Void> decideReview(@PathVariable UUID photoId,
+                                             @RequestBody @jakarta.validation.Valid ReviewDecision body) {
+        adminService.decideReview(currentUser.id(), photoId, body.approved(), body.note());
+        return ResponseEntity.noContent().build();
     }
 }

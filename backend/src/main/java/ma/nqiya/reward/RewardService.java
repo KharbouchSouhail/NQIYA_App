@@ -1,6 +1,10 @@
 package ma.nqiya.reward;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+
+import ma.nqiya.config.AppProperties;
 
 import ma.nqiya.reward.RewardDtos.HistoryItem;
 import ma.nqiya.reward.RewardDtos.RewardSummary;
@@ -22,18 +26,26 @@ public class RewardService {
     public static final int ORGANIZER_COINS = 50;
 
     private final RewardEventRepository events;
+    private final int maxPaidCleanupsPerDay;
 
-    public RewardService(RewardEventRepository events) {
+    public RewardService(RewardEventRepository events, AppProperties props) {
         this.events = events;
+        this.maxPaidCleanupsPerDay = props.abuse().maxPaidCleanupsPerDay();
     }
 
     /**
      * Pays one checked-in participant for a verified cleanup, applying their rank multipliers
-     * and any level-up gift they unlock along the way.
+     * and any level-up gift they unlock along the way. Past the daily cap the cleanup pays nothing,
+     * so a ring of fake accounts can't mint coins without limit.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public RewardSummary payCleanup(User user, Long spotId, String spotTitle, boolean organizer) {
         Rank before = user.rank();
+        long paidToday = events.countByUserIdAndTypeAndCreatedAtAfter(user.getId(), RewardEvent.Type.CLEANUP,
+                Instant.now().minus(Duration.ofDays(1)));
+        if (paidToday >= maxPaidCleanupsPerDay) {
+            return new RewardSummary(user.getId(), 0, 0, 0, before, before, user.getXp(), user.getCoins());
+        }
         int xp = CLEANUP_XP * before.xpMultiplier();
         int coins = CLEANUP_COINS * before.coinMultiplier();
         credit(user, RewardEvent.Type.CLEANUP, xp, coins, spotId, "Cleaned: " + spotTitle);

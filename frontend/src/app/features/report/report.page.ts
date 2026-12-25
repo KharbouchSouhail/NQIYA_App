@@ -1,10 +1,11 @@
-import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { ReportDraft, Visibility } from '../../core/models/models';
+import { ReportDraft, Visibility, Category } from '../../core/models/models';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { ReviewService } from '../../core/services/api.services';
 import { errorMessage } from '../../core/services/error-message';
 import { GeoFix, GeolocationService } from '../../core/services/geolocation.service';
 import { ImageService } from '../../core/services/image.service';
@@ -18,7 +19,7 @@ const MAX_ACCURACY_M = 100;
 
 @Component({
   selector: 'app-report-page',
-  imports: [ReactiveFormsModule, IconComponent, DecimalPipe],
+  imports: [ReactiveFormsModule, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './report.page.html',
   styleUrl: './report.page.scss',
@@ -27,17 +28,23 @@ export class ReportPage {
   private readonly spots = inject(SpotService);
   private readonly images = inject(ImageService);
   private readonly geo = inject(GeolocationService);
+  private readonly reviewApi = inject(ReviewService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder).nonNullable;
+  protected readonly i18n = inject(I18nService);
 
   protected readonly step = signal<Step>('snap');
   protected readonly previewUrl = signal<string | null>(null);
   protected readonly draft = signal<ReportDraft | null>(null);
   protected readonly rejection = signal<string | null>(null);
+  protected readonly reviewBusy = signal(false);
+  protected readonly reviewSent = signal(false);
   protected readonly fix = signal<GeoFix | null>(null);
   protected readonly locating = signal(false);
   protected readonly publishing = signal(false);
+
+  protected readonly categories: Category[] = ['WASTE', 'SCHOOL', 'ACCESSIBILITY', 'OTHER'];
 
   protected readonly fixOk = computed(() => {
     const f = this.fix();
@@ -45,10 +52,10 @@ export class ReportPage {
   });
 
   protected readonly steps = [
-    { id: 1, label: 'Snap it' },
-    { id: 2, label: 'AI check' },
-    { id: 3, label: 'Details' },
-    { id: 4, label: 'Publish' },
+    { id: 1, label: 'report.step.photo' },
+    { id: 2, label: 'report.step.ai' },
+    { id: 3, label: 'report.step.details' },
+    { id: 4, label: 'report.step.publish' },
   ];
   protected readonly stepIndex = computed(() => ({ snap: 1, checking: 2, details: 3 })[this.step()]);
 
@@ -58,6 +65,7 @@ export class ReportPage {
     visibility: ['PUBLIC' as Visibility],
     meetingAt: [defaultMeeting()],
     anonymous: [false],
+    category: ['WASTE' as Category],
   });
 
   protected readonly minMeeting = toLocalInput(new Date());
@@ -76,6 +84,7 @@ export class ReportPage {
     if (!file) return;
 
     this.rejection.set(null);
+    this.reviewSent.set(false);
     this.step.set('checking');
     void this.pin(); // a fresh GPS fix where you stand, in parallel with the AI check
 
@@ -85,19 +94,35 @@ export class ReportPage {
       if (old) URL.revokeObjectURL(old);
       this.previewUrl.set(URL.createObjectURL(blob));
 
-      const draft = await firstValueFrom(this.spots.analyze(blob));
+      const draft = await firstValueFrom(this.spots.analyze(blob, this.i18n.lang()));
+      this.draft.set(draft);
       if (!draft.accepted) {
         this.rejection.set(draft.reason);
         this.step.set('snap');
         return;
       }
-      this.draft.set(draft);
       this.form.patchValue({ title: draft.title ?? '', description: draft.description ?? '' });
       this.step.set('details');
-      this.toast.success('AI check passed — looks like a mess to clean!');
+      this.toast.success(this.i18n.t('report.aiPassed'));
     } catch (e) {
       this.step.set('snap');
-      this.toast.error(errorMessage(e, 'The photo check failed, please try again'));
+      this.toast.error(errorMessage(e, this.i18n.t('report.aiFailed')));
+    }
+  }
+
+  /** Asks a human moderator to look at a photo the AI refused. The AI verdict stays untouched. */
+  protected async requestReview(): Promise<void> {
+    const draft = this.draft();
+    if (!draft?.photoId) return;
+    this.reviewBusy.set(true);
+    try {
+      await firstValueFrom(this.reviewApi.request(draft.photoId, this.rejection() ?? undefined));
+      this.reviewSent.set(true);
+      this.toast.success(this.i18n.t('report.reviewSent'));
+    } catch (e) {
+      this.toast.error(errorMessage(e, this.i18n.t('common.error')));
+    } finally {
+      this.reviewBusy.set(false);
     }
   }
 
@@ -124,13 +149,13 @@ export class ReportPage {
       return;
     }
     if (!fix || fix.accuracy > MAX_ACCURACY_M) {
-      this.toast.error('We need a GPS fix accurate to 100 m. Step outside and retry');
+      this.toast.error(this.i18n.t('report.gpsRequired'));
       return;
     }
     const v = this.form.getRawValue();
     const isPublic = v.visibility === 'PUBLIC';
     if (isPublic && !v.meetingAt) {
-      this.toast.error('Pick a meeting time for your cleanup');
+      this.toast.error(this.i18n.t('report.meetingRequired'));
       return;
     }
 
@@ -147,12 +172,13 @@ export class ReportPage {
           visibility: v.visibility,
           anonymous: !isPublic && v.anonymous,
           meetingAt: isPublic ? new Date(v.meetingAt).toISOString() : null,
+          category: v.category,
         }),
       );
-      this.toast.success(isPublic ? 'Yallah! Your cleanup is on the map' : 'Solo cleanup saved. Go get it!');
+      this.toast.success(this.i18n.t(isPublic ? 'report.publishPublic' : 'report.publishSolo'));
       await this.router.navigate(['/spots', spot.id], { replaceUrl: true });
     } catch (e) {
-      this.toast.error(errorMessage(e));
+      this.toast.error(errorMessage(e, this.i18n.t('common.error')));
     } finally {
       this.publishing.set(false);
     }

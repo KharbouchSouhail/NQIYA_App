@@ -1,9 +1,13 @@
 package ma.nqiya.admin;
 
 import java.time.Instant;
+import java.util.UUID;
 
+import ma.nqiya.auth.RefreshTokenService;
 import ma.nqiya.common.exception.ApiException;
 import ma.nqiya.common.web.PageResponse;
+import ma.nqiya.photo.Photo;
+import ma.nqiya.photo.PhotoRepository;
 import ma.nqiya.spot.Spot;
 import ma.nqiya.spot.SpotRepository;
 import ma.nqiya.spot.SpotStatus;
@@ -25,11 +29,16 @@ public class AdminService {
     private final SpotRepository spots;
     private final UserRepository users;
     private final AdminActionRepository actions;
+    private final RefreshTokenService refreshTokens;
+    private final PhotoRepository photos;
 
-    public AdminService(SpotRepository spots, UserRepository users, AdminActionRepository actions) {
+    public AdminService(SpotRepository spots, UserRepository users, AdminActionRepository actions,
+                        RefreshTokenService refreshTokens, PhotoRepository photos) {
+        this.refreshTokens = refreshTokens;
         this.spots = spots;
         this.users = users;
         this.actions = actions;
+        this.photos = photos;
     }
 
     public record AdminSpot(Long id, String title, SpotStatus status, Visibility visibility, boolean closed,
@@ -45,6 +54,11 @@ public class AdminService {
     }
 
     public record Stats(long users, long dirty, long cleaning, long clean) {
+    }
+
+    /** A rejected photo waiting for a human decision. */
+    public record ReviewItem(UUID photoId, Long ownerId, String ownerEmail, String ownerName, Instant requestedAt,
+                             String anomalyReason, Double anomalyConfidence, String photoUrl, String note) {
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +105,8 @@ public class AdminService {
         }
         User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         user.setRole(role);
+        // tokens carry the role: force a fresh login so the change applies everywhere at once
+        refreshTokens.revokeAll(userId);
         log(adminId, role == Role.ADMIN ? "GRANT_ADMIN" : "REVOKE_ADMIN", "USER", userId, user.getEmail());
     }
 
@@ -99,6 +115,34 @@ public class AdminService {
         return PageResponse.of(actions.findAllByOrderByCreatedAtDesc(PageRequest.of(page, PAGE_SIZE)),
                 a -> new ActionLog(a.getId(), a.getAdminEmail(), a.getAction(), a.getTargetType(), a.getTargetId(),
                         a.getDetails(), a.getCreatedAt()));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ReviewItem> reviews(int page) {
+        var pending = photos.findByReviewStatusOrderByReviewRequestedAtAsc(Photo.ReviewStatus.PENDING,
+                PageRequest.of(page, PAGE_SIZE));
+        return PageResponse.of(pending, p -> {
+            User owner = users.findById(p.getOwnerId()).orElse(null);
+            return new ReviewItem(p.getId(), p.getOwnerId(), owner == null ? "?" : owner.getEmail(),
+                    owner == null ? "?" : owner.getDisplayName(), p.getReviewRequestedAt(), p.getAnomalyReason(),
+                    p.getAnomalyConfidence(), "/api/photos/" + p.getId(), p.getReviewNote());
+        });
+    }
+
+    @Transactional
+    public void decideReview(Long adminId, UUID photoId, boolean approved, String note) {
+        Photo photo = photos.findById(photoId).orElseThrow(() -> ApiException.notFound("Photo"));
+        if (photo.getReviewStatus() != Photo.ReviewStatus.PENDING) {
+            throw ApiException.conflict("NOT_PENDING", "This photo is not waiting for a review");
+        }
+        photo.decideReview(approved, adminId, note);
+        log(adminId, approved ? "REVIEW_APPROVED" : "REVIEW_REJECTED", "PHOTO", 0L,
+                "photo=" + photoId + (note == null || note.isBlank() ? "" : " | " + note));
+    }
+
+    @Transactional(readOnly = true)
+    public long pendingReviews() {
+        return photos.countByReviewStatus(Photo.ReviewStatus.PENDING);
     }
 
     private void log(Long adminId, String action, String targetType, Long targetId, String details) {
